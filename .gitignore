@@ -1,3 +1,21 @@
+# Logs & build
+logs
+*.log
+npm-debug.log*
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Supabase local temp
+supabase/.temp/
+
+# Python legacy / venv
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -6,6 +24,8 @@ venv/
 env/
 *.db
 *.sqlite3
+
+# Editor / OS
 .DS_Store
 .idea/
 .vscode/

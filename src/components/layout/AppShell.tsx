@@ -1,0 +1,262 @@
+import { useEffect, useState } from "react";
+import { NavLink, Outlet } from "react-router-dom";
+import {
+  BarChart3,
+  Bell,
+  Download,
+  FolderKanban,
+  LayoutDashboard,
+  Moon,
+  Plus,
+  RefreshCw,
+  Sun,
+  UserCircle2,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/features/auth/AuthContext";
+import { useAppData } from "@/features/data/AppDataContext";
+import { useTheme } from "@/app/ThemeProvider";
+import { cn } from "@/lib/utils";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+const NAV_ITEMS = [
+  { to: "/", label: "Dashboard", Icon: LayoutDashboard },
+  { to: "/groups", label: "Groups", Icon: FolderKanban },
+  { to: "/activity", label: "Activity", Icon: Bell },
+  { to: "/reports", label: "Reports", Icon: BarChart3 },
+  { to: "/profile", label: "Profile", Icon: UserCircle2 },
+];
+
+export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void }) {
+  const { profile } = useAuth();
+  const { isOnline, pendingMutations, unreadCount, syncNow, dismissFailedMutation } = useAppData();
+  const { resolvedTheme, setTheme } = useTheme();
+
+  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallEvent(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  const handleInstall = async () => {
+    if (!installEvent) return;
+    await installEvent.prompt();
+    await installEvent.userChoice;
+    setInstallEvent(null);
+  };
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r bg-card/60 p-4 md:flex">
+        <div className="flex items-center justify-between px-2 py-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-teal-400 ring-1 ring-teal-500/30">
+              <span className="text-base font-bold">₹</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold tracking-tight">Hisab</p>
+              <p className="text-[11px] text-muted-foreground">Private Splitwise</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            aria-label="Toggle theme"
+          >
+            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <div className="mt-4">
+          <Button onClick={onOpenAddExpense} className="w-full justify-center shadow-sm">
+            <Plus className="h-4 w-4" />
+            Add Expense
+          </Button>
+        </div>
+
+        <nav className="mt-6 flex-1 space-y-1">
+          {NAV_ITEMS.map(({ to, label, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                  isActive
+                    ? "bg-primary/12 text-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                )
+              }
+            >
+              <span className="flex items-center gap-3">
+                <Icon className="h-4 w-4" />
+                {label}
+              </span>
+              {label === "Activity" && unreadCount > 0 && (
+                <Badge className="px-1.5 py-0 text-[10px]">{unreadCount}</Badge>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        {installEvent && (
+          <Button variant="outline" size="sm" className="mb-3 w-full" onClick={handleInstall}>
+            <Download className="h-4 w-4" />
+            Install App (PWA)
+          </Button>
+        )}
+
+        <div className="flex items-center gap-2.5 rounded-xl border bg-background p-2.5">
+          <Avatar name={profile?.full_name ?? "User"} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold">{profile?.full_name ?? "Member"}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{profile?.email}</p>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
+        {/* Mobile Top Bar */}
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-card/90 px-4 py-3 backdrop-blur md:hidden">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
+              <span className="text-sm font-bold">₹</span>
+            </div>
+            <span className="font-bold tracking-tight">Hisab</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {installEvent && (
+              <Button variant="outline" size="sm" onClick={handleInstall}>
+                <Download className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              aria-label="Toggle theme"
+            >
+              {resolvedTheme === "dark" ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </Button>
+            <NavLink to="/profile" aria-label="Profile">
+              <Avatar name={profile?.full_name ?? "User"} size="sm" />
+            </NavLink>
+          </div>
+        </header>
+
+        {/* Offline / Sync Queue Banner */}
+        {(!isOnline || pendingMutations.length > 0) && (
+          <div className="border-b bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <WifiOff className="h-4 w-4 shrink-0" />
+                <span>
+                  {!isOnline
+                    ? "You are offline. Cached data is shown and new expenses/settlements will queue safely without duplicates."
+                    : `${pendingMutations.length} offline ${
+                        pendingMutations.length === 1 ? "item" : "items"
+                      } waiting to sync.`}
+                </span>
+              </div>
+              {isOnline && pendingMutations.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={syncNow}>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Sync Now
+                  </Button>
+                  {pendingMutations
+                    .filter((m) => m.status === "failed")
+                    .map((m) => (
+                      <button
+                        key={m.client_request_id}
+                        type="button"
+                        onClick={() => dismissFailedMutation(m.client_request_id)}
+                        className="inline-flex items-center gap-1 rounded bg-destructive/15 px-2 py-1 text-[11px] text-destructive"
+                        title={m.last_error ?? "Dismiss failed item"}
+                      >
+                        Failed ({m.last_error?.slice(0, 28)}) <X className="h-3 w-3" />
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation + Quick-Add FAB */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t bg-card/95 px-2 py-1.5 backdrop-blur md:hidden">
+        {NAV_ITEMS.slice(0, 2).map(({ to, label, Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) =>
+              cn(
+                "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
+                isActive ? "text-primary" : "text-muted-foreground",
+              )
+            }
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </NavLink>
+        ))}
+
+        <button
+          type="button"
+          onClick={onOpenAddExpense}
+          className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background"
+          aria-label="Add Expense"
+        >
+          <Plus className="h-6 w-6" />
+        </button>
+
+        {NAV_ITEMS.slice(2, 4).map(({ to, label, Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              cn(
+                "relative flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
+                isActive ? "text-primary" : "text-muted-foreground",
+              )
+            }
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+            {label === "Activity" && unreadCount > 0 && (
+              <span className="absolute right-2 top-0.5 h-2 w-2 rounded-full bg-primary" />
+            )}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
