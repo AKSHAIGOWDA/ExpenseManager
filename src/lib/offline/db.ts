@@ -49,7 +49,7 @@ let dbPromise: Promise<IDBPDatabase<OfflineDBSchema>> | null = null;
 
 function getDb() {
   if (!dbPromise) {
-    dbPromise = openDB<OfflineDBSchema>("hisab-offline-queue", 1, {
+    dbPromise = openDB<OfflineDBSchema>("expensemanager-offline-queue", 1, {
       upgrade(db) {
         const store = db.createObjectStore("mutations", { keyPath: "client_request_id" });
         store.createIndex("by-created", "created_at");

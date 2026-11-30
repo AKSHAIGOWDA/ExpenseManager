@@ -262,7 +262,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (!user || !configured) return;
 
     const channel = supabase
-      .channel(`hisab-realtime-${user.id}`)
+      .channel(`expensemanager-realtime-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => {
         refreshAll();
       })

@@ -52,7 +52,7 @@ export function ResetPasswordPage() {
             <KeyRound className="h-5 w-5" />
           </div>
           <CardTitle>Choose a new password</CardTitle>
-          <CardDescription>Use at least 8 characters for your Hisab account.</CardDescription>
+          <CardDescription>Use at least 8 characters for your ExpenseManager account.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">

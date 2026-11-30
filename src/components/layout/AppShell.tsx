@@ -68,7 +68,7 @@ export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void })
               <span className="text-base font-bold">₹</span>
             </div>
             <div>
-              <p className="text-sm font-bold tracking-tight">Hisab</p>
+              <p className="text-sm font-bold tracking-tight">ExpenseManager</p>
               <p className="text-[11px] text-muted-foreground">Private Splitwise</p>
             </div>
           </div>
@@ -140,7 +140,7 @@ export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void })
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
               <span className="text-sm font-bold">₹</span>
             </div>
-            <span className="font-bold tracking-tight">Hisab</span>
+            <span className="font-bold tracking-tight">ExpenseManager</span>
           </div>
           <div className="flex items-center gap-1.5">
             {installEvent && (

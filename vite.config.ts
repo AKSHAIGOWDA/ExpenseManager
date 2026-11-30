@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "icons/icon-192.svg", "icons/icon-512.svg"],
       manifest: {
-        name: "Hisab — Private Expense Manager",
-        short_name: "Hisab",
+        name: "ExpenseManager — Private Expense Manager",
+        short_name: "ExpenseManager",
         description: "Private Splitwise-inspired expense sharing & settlement PWA in INR",
         theme_color: "#0f172a",
         background_color: "#0b1120",

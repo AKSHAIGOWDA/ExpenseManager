@@ -50,7 +50,7 @@ export function LoginPage() {
           <span className="text-xl font-bold">₹</span>
         </div>
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Hisab</h1>
+          <h1 className="text-xl font-bold tracking-tight">ExpenseManager</h1>
           <p className="text-xs text-muted-foreground">Private Friend Expense Manager</p>
         </div>
       </div>

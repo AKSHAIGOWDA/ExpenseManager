@@ -84,7 +84,7 @@ export function ReportsPage() {
             variant="outline"
             onClick={() =>
               downloadCsvReport(
-                `hisab-expenses-${new Date().toISOString().slice(0, 10)}.csv`,
+                `expensemanager-expenses-${new Date().toISOString().slice(0, 10)}.csv`,
                 filteredExpenses,
                 groupsById,
                 profilesById,
@@ -97,7 +97,7 @@ export function ReportsPage() {
           <Button
             onClick={() =>
               downloadExcelReport(
-                `hisab-report-${new Date().toISOString().slice(0, 10)}.xlsx`,
+                `expensemanager-report-${new Date().toISOString().slice(0, 10)}.xlsx`,
                 filteredExpenses,
                 filteredSettlements,
                 groupsById,

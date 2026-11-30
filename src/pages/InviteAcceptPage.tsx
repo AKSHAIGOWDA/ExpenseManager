@@ -139,7 +139,7 @@ export function InviteAcceptPage() {
             <UserPlus className="h-5 w-5 text-primary" />
             Private Invitation
           </CardTitle>
-          <CardDescription>Single-use invite link for Hisab Expense Manager</CardDescription>
+          <CardDescription>Single-use invite link for ExpenseManager</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -167,7 +167,7 @@ export function InviteAcceptPage() {
                       to join <strong>{preview.group_name}</strong>
                     </>
                   ) : (
-                    "to join Hisab"
+                    "to join ExpenseManager"
                   )}
                   .
                 </p>

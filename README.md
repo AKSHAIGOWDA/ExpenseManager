@@ -1,4 +1,4 @@
-# Hisab — Private Expense Manager
+# ExpenseManager — Private Expense Manager
 
 A production-ready, Splitwise-inspired private expense-sharing **Progressive Web App (PWA)** built for close friend groups (5–10 friends) in **INR (`₹`)** and **Asia/Kolkata (`IST`)** timezone.
 

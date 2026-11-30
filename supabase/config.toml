@@ -1,4 +1,4 @@
-project_id = "hisab-expense-manager"
+project_id = "expensemanager"
 
 [api]
 enabled = true
