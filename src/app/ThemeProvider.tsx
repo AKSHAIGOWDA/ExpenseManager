@@ -14,7 +14,7 @@ const STORAGE_KEY = "expensemanager-theme";
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
-    return saved || "system";
+    return saved || "dark";
   });
 
   const [systemDark, setSystemDark] = useState<boolean>(() =>

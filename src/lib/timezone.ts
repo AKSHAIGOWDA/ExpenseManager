@@ -29,6 +29,22 @@ const monthLabelFormatter = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
 });
 
+const fullMonthLabelFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: APP_TIMEZONE,
+  month: "long",
+  year: "numeric",
+});
+
+const shortMonthOnlyFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: APP_TIMEZONE,
+  month: "short",
+});
+
+const dayTwoDigitFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: APP_TIMEZONE,
+  day: "2-digit",
+});
+
 export function formatDateTimeIST(iso: string | Date): string {
   return dateTimeFormatter.format(typeof iso === "string" ? new Date(iso) : iso);
 }
@@ -43,6 +59,18 @@ export function getMonthKeyIST(iso: string | Date): string {
 
 export function formatMonthLabelIST(iso: string | Date): string {
   return monthLabelFormatter.format(typeof iso === "string" ? new Date(iso) : iso);
+}
+
+export function formatFullMonthLabelIST(iso: string | Date): string {
+  return fullMonthLabelFormatter.format(typeof iso === "string" ? new Date(iso) : iso);
+}
+
+export function formatShortMonthDayIST(iso: string | Date): { month: string; day: string } {
+  const date = typeof iso === "string" ? new Date(iso) : iso;
+  return {
+    month: shortMonthOnlyFormatter.format(date),
+    day: dayTwoDigitFormatter.format(date),
+  };
 }
 
 /**

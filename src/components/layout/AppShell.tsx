@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   BarChart3,
   Bell,
@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Moon,
   Plus,
+  ReceiptText,
   RefreshCw,
   Sun,
   UserCircle2,
@@ -39,6 +40,8 @@ export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void })
   const { profile } = useAuth();
   const { isOnline, pendingMutations, unreadCount, syncNow, dismissFailedMutation } = useAppData();
   const { resolvedTheme, setTheme } = useTheme();
+  const location = useLocation();
+  const isGroupDetailRoute = /^\/groups\/[^/]+$/.test(location.pathname);
 
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -134,8 +137,9 @@ export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void })
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-        {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-card/90 px-4 py-3 backdrop-blur md:hidden">
+        {/* Mobile Top Bar (hidden on GroupDetail so hero banner sits flush) */}
+        {!isGroupDetailRoute && (
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-card/90 px-4 py-3 backdrop-blur md:hidden">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
               <span className="text-sm font-bold">₹</span>
@@ -165,6 +169,7 @@ export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void })
             </NavLink>
           </div>
         </header>
+        )}
 
         {/* Offline / Sync Queue Banner */}
         {(!isOnline || pendingMutations.length > 0) && (
@@ -210,52 +215,76 @@ export function AppShell({ onOpenAddExpense }: { onOpenAddExpense: () => void })
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation + Quick-Add FAB */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t bg-card/95 px-2 py-1.5 backdrop-blur md:hidden">
-        {NAV_ITEMS.slice(0, 2).map(({ to, label, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === "/"}
-            className={({ isActive }) =>
-              cn(
-                "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
-                isActive ? "text-primary" : "text-muted-foreground",
-              )
-            }
-          >
-            <Icon className="h-5 w-5" />
-            {label}
-          </NavLink>
-        ))}
-
+      {/* Mobile Floating Add Expense Pill (hidden on GroupDetail which has group-scoped FAB) */}
+      {!isGroupDetailRoute && (
         <button
           type="button"
           onClick={onOpenAddExpense}
-          className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background"
-          aria-label="Add Expense"
+          className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition hover:brightness-110 active:scale-95 md:hidden"
+          aria-label="Add expense"
         >
-          <Plus className="h-6 w-6" />
+          <ReceiptText className="h-4 w-4" />
+          Add expense
         </button>
+      )}
 
-        {NAV_ITEMS.slice(2, 4).map(({ to, label, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              cn(
-                "relative flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
-                isActive ? "text-primary" : "text-muted-foreground",
-              )
-            }
-          >
-            <Icon className="h-5 w-5" />
-            {label}
-            {label === "Activity" && unreadCount > 0 && (
-              <span className="absolute right-2 top-0.5 h-2 w-2 rounded-full bg-primary" />
-            )}
-          </NavLink>
-        ))}
+      {/* Mobile Bottom Navigation (Splitwise 4-tab layout: Groups, Overview, Activity, Account) */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t bg-card/95 px-2 py-2 backdrop-blur md:hidden">
+        <NavLink
+          to="/groups"
+          className={({ isActive }) =>
+            cn(
+              "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
+              isActive ? "text-primary" : "text-muted-foreground",
+            )
+          }
+        >
+          <FolderKanban className="h-5 w-5" />
+          Groups
+        </NavLink>
+
+        <NavLink
+          to="/"
+          end
+          className={({ isActive }) =>
+            cn(
+              "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
+              isActive ? "text-primary" : "text-muted-foreground",
+            )
+          }
+        >
+          <LayoutDashboard className="h-5 w-5" />
+          Overview
+        </NavLink>
+
+        <NavLink
+          to="/activity"
+          className={({ isActive }) =>
+            cn(
+              "relative flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
+              isActive ? "text-primary" : "text-muted-foreground",
+            )
+          }
+        >
+          <Bell className="h-5 w-5" />
+          Activity
+          {unreadCount > 0 && (
+            <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-[hsl(var(--debit))]" />
+          )}
+        </NavLink>
+
+        <NavLink
+          to="/profile"
+          className={({ isActive }) =>
+            cn(
+              "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium",
+              isActive ? "text-primary" : "text-muted-foreground",
+            )
+          }
+        >
+          <Avatar name={profile?.full_name ?? "User"} size="sm" className="h-5 w-5 text-[9px]" />
+          Account
+        </NavLink>
       </nav>
     </div>
   );

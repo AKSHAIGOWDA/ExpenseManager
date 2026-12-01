@@ -7,30 +7,46 @@ import {
   ArrowRight,
   Ban,
   Edit3,
-  HandCoins,
-  Plus,
+  ReceiptText,
   Search,
+  Settings,
   UserMinus,
   UserPlus,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useAppData } from "@/features/data/AppDataContext";
 import { formatPaise } from "@/lib/finance/money";
-import { formatDateIST, formatDateTimeIST } from "@/lib/timezone";
-import { EXPENSE_CATEGORIES, type Expense } from "@/types/domain";
+import {
+  formatDateTimeIST,
+  formatFullMonthLabelIST,
+  formatShortMonthDayIST,
+  getMonthKeyIST,
+} from "@/lib/timezone";
+import { EXPENSE_CATEGORIES, type Expense, type GroupCategory } from "@/types/domain";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { AddEditExpenseDialog } from "@/components/expenses/AddEditExpenseDialog";
+import { CategoryIconBadge } from "@/components/expenses/CategoryIconBadge";
 import { ExpenseDetailDialog } from "@/components/expenses/ExpenseDetailDialog";
 import { CreateEditGroupDialog } from "@/components/groups/CreateEditGroupDialog";
-import { GroupIcon } from "@/components/groups/GroupIcon";
 import { InviteMemberDialog } from "@/components/groups/InviteMemberDialog";
 import { RecordSettlementDialog } from "@/components/settlements/RecordSettlementDialog";
+import { cn } from "@/lib/utils";
+
+type GroupViewTab = "expenses" | "balances" | "totals" | "settlements" | "members";
+
+const BANNER_GRADIENTS: Record<GroupCategory, string> = {
+  Home: "from-[#7a280a] via-[#4f1906] to-[#260d04]",
+  Friends: "from-[#145345] via-[#0e3930] to-[#081f1a]",
+  Travel: "from-[#173b61] via-[#0f2740] to-[#081523]",
+  Events: "from-[#5c1f4a] via-[#3c1431] to-[#1f0a19]",
+  Custom: "from-[#3b2f5e] via-[#261f3d] to-[#141021]",
+};
 
 export function GroupDetailPage() {
   const { groupId = "" } = useParams<{ groupId: string }>();
@@ -55,6 +71,9 @@ export function GroupDetailPage() {
   const myMembership = members.find((m) => m.user_id === user?.id);
   const isAdmin = myMembership?.role === "creator" || myMembership?.role === "admin";
 
+  const [activeTab, setActiveTab] = useState<GroupViewTab>("expenses");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState<string>("all");
 
@@ -85,6 +104,21 @@ export function GroupDetailPage() {
     [expenses, groupId, catFilter, search],
   );
 
+  const groupedExpensesByMonth = useMemo(() => {
+    const groupsMap = new Map<string, { label: string; items: Expense[] }>();
+    for (const exp of groupExpenses) {
+      const key = getMonthKeyIST(exp.expense_date);
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, {
+          label: formatFullMonthLabelIST(exp.expense_date),
+          items: [],
+        });
+      }
+      groupsMap.get(key)!.items.push(exp);
+    }
+    return Array.from(groupsMap.entries());
+  }, [groupExpenses]);
+
   const groupSettlements = useMemo(
     () => settlements.filter((s) => s.group_id === groupId),
     [settlements, groupId],
@@ -92,6 +126,11 @@ export function GroupDetailPage() {
 
   const balances = balancesByGroup[groupId] ?? [];
   const simplifiedDebts = simplifiedByGroup[groupId] ?? [];
+
+  const myBalance = balances.find((b) => b.userId === user?.id)?.netBalancePaise ?? 0;
+  const mySimplifiedDebts = simplifiedDebts.filter(
+    (d) => d.fromUserId === user?.id || d.toUserId === user?.id,
+  );
 
   if (!group) {
     return (
@@ -106,13 +145,20 @@ export function GroupDetailPage() {
     );
   }
 
-  const totalSpendPaise = expenses
-    .filter((e) => e.group_id === groupId)
+  const allGroupExpenses = expenses.filter((e) => e.group_id === groupId);
+  const totalSpendPaise = allGroupExpenses.reduce((acc, e) => acc + e.amount_paise, 0);
+  const myTotalPaidPaise = allGroupExpenses
+    .filter((e) => e.paid_by === user?.id)
     .reduce((acc, e) => acc + e.amount_paise, 0);
+  const myTotalSharePaise = allGroupExpenses.reduce((acc, e) => {
+    const split = e.expense_splits?.find((s) => s.user_id === user?.id);
+    return acc + (split?.share_paise ?? 0);
+  }, 0);
 
   const handleToggleArchive = async () => {
     try {
       await archiveGroup(group.id, !group.is_archived);
+      setSettingsOpen(false);
       toast({
         title: group.is_archived ? "Group restored" : "Group archived",
         variant: "success",
@@ -158,42 +204,104 @@ export function GroupDetailPage() {
     }
   };
 
+  const bannerGradient = BANNER_GRADIENTS[group.category] ?? BANNER_GRADIENTS.Custom;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/groups")}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <GroupIcon icon={group.icon} className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{group.name}</h1>
-              <Badge variant="secondary">{group.category}</Badge>
-              {group.is_archived && <Badge variant="outline">Archived</Badge>}
-            </div>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {group.description || `Created ${formatDateIST(group.created_at)}`} · Total spend{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {formatPaise(totalSpendPaise)}
-              </span>
-            </p>
+    <div className="-mx-4 -mt-6 space-y-4 pb-24 sm:mx-0 sm:mt-0 sm:pb-10">
+      {/* Splitwise-style Hero Banner */}
+      <div
+        className={cn(
+          "relative overflow-hidden bg-gradient-to-br px-4 pb-5 pt-4 text-white sm:rounded-2xl sm:px-6 sm:pt-5",
+          bannerGradient,
+        )}
+      >
+        {/* Subtle receipt/grid pattern overlay */}
+        <div
+          className="pointer-events-none absolute inset-0 opacity-15"
+          style={{
+            backgroundImage:
+              "linear-gradient(12deg, rgba(255,255,255,0.18) 1px, transparent 1px), linear-gradient(102deg, rgba(255,255,255,0.12) 1px, transparent 1px)",
+            backgroundSize: "48px 48px",
+          }}
+        />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigate("/groups")}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60"
+            aria-label="Back to groups"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60"
+              aria-label="Search expenses"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen((v) => !v)}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60"
+              aria-label="Group settings"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (
+        <div className="relative z-10 mt-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              {group.name}
+            </h1>
+            {group.is_archived && (
+              <span className="rounded-full bg-black/40 px-2.5 py-0.5 text-xs font-medium text-white/90">
+                Archived
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("members")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-xs font-medium text-white/95 backdrop-blur-sm transition hover:bg-black/50"
+            >
+              <Users className="h-3.5 w-3.5" />
+              {members.length} {members.length === 1 ? "person" : "people"}
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setInviteOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-xs font-medium text-white/95 backdrop-blur-sm transition hover:bg-black/50"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Invite
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsible Settings Drawer */}
+      {settingsOpen && (
+        <div className="mx-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 sm:mx-0">
+          {isAdmin ? (
             <>
               <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
                 <UserPlus className="h-4 w-4" />
-                Invite
+                Invite Member
               </Button>
               <Button variant="outline" size="sm" onClick={() => setEditGroupOpen(true)}>
                 <Edit3 className="h-4 w-4" />
-                Edit
+                Edit Group
               </Button>
               <Button variant="outline" size="sm" onClick={handleToggleArchive}>
                 {group.is_archived ? (
@@ -207,140 +315,221 @@ export function GroupDetailPage() {
                 )}
               </Button>
             </>
-          )}
-          {!group.is_archived && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setSettlePrefill({});
-                  setSettleOpen(true);
-                }}
-              >
-                <HandCoins className="h-4 w-4" />
-                Settle Up
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingExpense(null);
-                  setAddExpenseOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Add Expense
-              </Button>
-            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Only group admins can edit or archive this group.
+            </p>
           )}
         </div>
+      )}
+
+      {/* Personal Net Balance Summary Line (Splitwise style) */}
+      <div className="px-4 sm:px-0">
+        {mySimplifiedDebts.length === 0 ? (
+          <p className="text-base font-medium text-muted-foreground">
+            {myBalance === 0
+              ? "You are all settled up in this group"
+              : myBalance > 0
+                ? "You are owed overall"
+                : "You owe overall"}
+          </p>
+        ) : (
+          <div className="space-y-1">
+            {mySimplifiedDebts.map((debt) => {
+              const iAmLender = debt.toUserId === user?.id;
+              const otherId = iAmLender ? debt.fromUserId : debt.toUserId;
+              const otherName = profilesById[otherId]?.full_name ?? "Member";
+              return (
+                <p
+                  key={`${debt.fromUserId}-${debt.toUserId}`}
+                  className="text-[15px] font-medium text-foreground"
+                >
+                  {iAmLender ? (
+                    <>
+                      {otherName} owes you{" "}
+                      <span className="font-semibold tabular-nums text-[hsl(var(--credit))]">
+                        {formatPaise(debt.amountPaise)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      You owe {otherName}{" "}
+                      <span className="font-semibold tabular-nums text-[hsl(var(--debit))]">
+                        {formatPaise(debt.amountPaise)}
+                      </span>
+                    </>
+                  )}
+                </p>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <Tabs defaultValue="expenses">
-        <TabsList className="w-full justify-start overflow-x-auto">
-          <TabsTrigger value="expenses">Expenses ({groupExpenses.length})</TabsTrigger>
-          <TabsTrigger value="balances">
-            Balances & Debts ({simplifiedDebts.length})
-          </TabsTrigger>
-          <TabsTrigger value="settlements">
-            Settlements ({groupSettlements.length})
-          </TabsTrigger>
-          <TabsTrigger value="members">Members ({members.length})</TabsTrigger>
-        </TabsList>
+      {/* Horizontal Scrollable Pill Action Bar */}
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:px-0">
+        {!group.is_archived && (
+          <button
+            type="button"
+            onClick={() => {
+              setSettlePrefill({});
+              setSettleOpen(true);
+            }}
+            className="shrink-0 rounded-full border border-border bg-card px-4 py-1.5 text-sm font-medium text-foreground transition hover:bg-accent"
+          >
+            Settle up
+          </button>
+        )}
+        {(
+          [
+            { id: "expenses", label: "Expenses" },
+            { id: "balances", label: "Balances" },
+            { id: "totals", label: "Totals" },
+            { id: "settlements", label: `Settlements (${groupSettlements.length})` },
+            { id: "members", label: "Members" },
+          ] as { id: GroupViewTab; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition",
+              activeTab === tab.id
+                ? "border-primary/60 bg-primary/15 text-primary"
+                : "border-border bg-card text-foreground hover:bg-accent",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-        {/* EXPENSES TAB */}
-        <TabsContent value="expenses" className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search group expenses..."
-                className="pl-9"
-              />
-            </div>
-            <select
-              value={catFilter}
-              onChange={(e) => setCatFilter(e.target.value)}
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
-            >
-              <option value="all">All categories</option>
-              {EXPENSE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+      {/* Collapsible Search & Category Filter */}
+      {searchOpen && activeTab === "expenses" && (
+        <div className="flex flex-col gap-2 px-4 sm:flex-row sm:px-0">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search group expenses..."
+              className="pl-9"
+            />
           </div>
+          <select
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+          >
+            <option value="all">All categories</option>
+            {EXPENSE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
-          {groupExpenses.length === 0 ? (
+      {/* TAB: EXPENSES (Month-grouped Splitwise list) */}
+      {activeTab === "expenses" && (
+        <div className="px-4 sm:px-0">
+          {groupedExpensesByMonth.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center">
-                <p className="font-medium">No expenses match your filter</p>
+                <p className="font-medium">No expenses yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Add a shared bill to start calculating member balances.
+                  Tap &ldquo;Add expense&rdquo; to log a shared bill.
                 </p>
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-2">
-              {groupExpenses.map((exp) => {
-                const payer = profilesById[exp.paid_by]?.full_name ?? "Member";
-                const myShare =
-                  exp.expense_splits?.find((s) => s.user_id === user?.id)?.share_paise ?? 0;
-                const myDelta =
-                  (exp.paid_by === user?.id ? exp.amount_paise : 0) - myShare;
+            <div className="space-y-5">
+              {groupedExpensesByMonth.map(([monthKey, bucket]) => (
+                <div key={monthKey} className="space-y-1">
+                  <h2 className="py-1 text-xs font-semibold tracking-wide text-muted-foreground">
+                    {bucket.label}
+                  </h2>
 
-                return (
-                  <button
-                    key={exp.id}
-                    type="button"
-                    onClick={() => setViewingExpense(exp)}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-4 text-left transition hover:border-primary/40 hover:bg-accent/30"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate font-medium">{exp.title}</p>
-                        <Badge variant="outline" className="hidden sm:inline-flex">
-                          {exp.category}
-                        </Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {payer} paid {formatPaise(exp.amount_paise)} ·{" "}
-                        {formatDateTimeIST(exp.expense_date)}
-                      </p>
-                    </div>
+                  <div className="divide-y divide-border/40">
+                    {bucket.items.map((exp) => {
+                      const payerName =
+                        exp.paid_by === user?.id
+                          ? "You"
+                          : profilesById[exp.paid_by]?.full_name ?? "Member";
+                      const myShare =
+                        exp.expense_splits?.find((s) => s.user_id === user?.id)?.share_paise ?? 0;
+                      const myDelta =
+                        (exp.paid_by === user?.id ? exp.amount_paise : 0) - myShare;
+                      const { month, day } = formatShortMonthDayIST(exp.expense_date);
 
-                    <div className="shrink-0 text-right">
-                      <p className="font-mono text-sm font-semibold tabular-nums">
-                        {formatPaise(exp.amount_paise)}
-                      </p>
-                      <p
-                        className={`font-mono text-xs tabular-nums ${
-                          myDelta > 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : myDelta < 0
-                              ? "text-rose-600 dark:text-rose-400"
-                              : "text-muted-foreground"
-                        }`}
-                      >
-                        {myDelta > 0
-                          ? `lent ${formatPaise(myDelta)}`
-                          : myDelta < 0
-                            ? `owe ${formatPaise(Math.abs(myDelta))}`
-                            : "not involved"}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+                      return (
+                        <button
+                          key={exp.id}
+                          type="button"
+                          onClick={() => setViewingExpense(exp)}
+                          className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-accent/30 sm:rounded-xl sm:px-2"
+                        >
+                          {/* Date Column */}
+                          <div className="w-8 shrink-0 text-center leading-tight">
+                            <p className="text-[11px] font-medium text-muted-foreground">{month}</p>
+                            <p className="text-[15px] font-medium tabular-nums text-foreground">
+                              {day}
+                            </p>
+                          </div>
+
+                          {/* Category Icon Square */}
+                          <CategoryIconBadge category={exp.category} />
+
+                          {/* Title + Paid subtitle */}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[15px] font-medium text-foreground">
+                              {exp.title}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {payerName} paid {formatPaise(exp.amount_paise)}
+                            </p>
+                          </div>
+
+                          {/* Right Status + Amount */}
+                          <div className="shrink-0 text-right leading-tight">
+                            {myDelta > 0 ? (
+                              <>
+                                <p className="text-[11px] font-medium text-[hsl(var(--credit))]">
+                                  you lent
+                                </p>
+                                <p className="text-sm font-semibold tabular-nums text-[hsl(var(--credit))]">
+                                  {formatPaise(myDelta)}
+                                </p>
+                              </>
+                            ) : myDelta < 0 ? (
+                              <>
+                                <p className="text-[11px] font-medium text-[hsl(var(--debit))]">
+                                  you borrowed
+                                </p>
+                                <p className="text-sm font-semibold tabular-nums text-[hsl(var(--debit))]">
+                                  {formatPaise(Math.abs(myDelta))}
+                                </p>
+                              </>
+                            ) : (
+                              <p className="text-[11px] text-muted-foreground">not involved</p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
-        </TabsContent>
+        </div>
+      )}
 
-        {/* BALANCES & SIMPLIFIED DEBTS TAB */}
-        <TabsContent value="balances" className="grid gap-4 lg:grid-cols-2">
+      {/* TAB: BALANCES & SIMPLIFIED DEBTS */}
+      {activeTab === "balances" && (
+        <div className="grid gap-4 px-4 sm:px-0 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Suggested Debt Simplification</CardTitle>
@@ -441,10 +630,42 @@ export function GroupDetailPage() {
               })}
             </CardContent>
           </Card>
-        </TabsContent>
+        </div>
+      )}
 
-        {/* SETTLEMENTS TAB */}
-        <TabsContent value="settlements" className="space-y-3">
+      {/* TAB: TOTALS */}
+      {activeTab === "totals" && (
+        <div className="grid gap-3 px-4 sm:grid-cols-3 sm:px-0">
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Total group spending</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+                {formatPaise(totalSpendPaise)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Total you paid</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[hsl(var(--credit))]">
+                {formatPaise(myTotalPaidPaise)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Your total share</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[hsl(var(--debit))]">
+                {formatPaise(myTotalSharePaise)}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* TAB: SETTLEMENTS */}
+      {activeTab === "settlements" && (
+        <div className="space-y-3 px-4 sm:px-0">
           {groupSettlements.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -507,10 +728,12 @@ export function GroupDetailPage() {
               );
             })
           )}
-        </TabsContent>
+        </div>
+      )}
 
-        {/* MEMBERS TAB */}
-        <TabsContent value="members" className="space-y-3">
+      {/* TAB: MEMBERS */}
+      {activeTab === "members" && (
+        <div className="space-y-3 px-4 sm:px-0">
           {members.map((m) => {
             const name = m.profile?.full_name ?? "Member";
             const canRemove =
@@ -552,8 +775,23 @@ export function GroupDetailPage() {
               </Card>
             );
           })}
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
+
+      {/* Group-scoped Floating Add Expense Pill */}
+      {!group.is_archived && (
+        <button
+          type="button"
+          onClick={() => {
+            setEditingExpense(null);
+            setAddExpenseOpen(true);
+          }}
+          className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition hover:brightness-110 active:scale-95 md:bottom-6 md:right-6"
+        >
+          <ReceiptText className="h-4 w-4" />
+          Add expense
+        </button>
+      )}
 
       <CreateEditGroupDialog
         open={editGroupOpen}

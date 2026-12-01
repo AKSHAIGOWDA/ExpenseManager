@@ -117,9 +117,9 @@ export function GroupsPage() {
                         <p
                           className={`font-mono text-sm font-semibold tabular-nums ${
                             myBal > 0
-                              ? "text-emerald-600 dark:text-emerald-400"
+                              ? "text-[hsl(var(--credit))]"
                               : myBal < 0
-                                ? "text-rose-600 dark:text-rose-400"
+                                ? "text-[hsl(var(--debit))]"
                                 : "text-muted-foreground"
                           }`}
                         >

@@ -4,56 +4,56 @@
 
 @layer base {
   :root {
-    --background: 210 25% 98%;
-    --foreground: 222 47% 11%;
+    --background: 210 20% 98%;
+    --foreground: 220 15% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 220 15% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 160 84% 32%;
+    --popover-foreground: 220 15% 12%;
+    --primary: 167 75% 40%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 94%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 95%;
-    --muted-foreground: 215 16% 44%;
-    --accent: 214 32% 93%;
-    --accent-foreground: 222 47% 11%;
+    --secondary: 214 20% 93%;
+    --secondary-foreground: 220 15% 15%;
+    --muted: 214 20% 94%;
+    --muted-foreground: 215 12% 45%;
+    --accent: 214 20% 92%;
+    --accent-foreground: 220 15% 12%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 24% 89%;
-    --input: 214 24% 88%;
-    --ring: 160 84% 32%;
+    --border: 214 18% 88%;
+    --input: 214 18% 86%;
+    --ring: 167 75% 40%;
     --radius: 0.75rem;
-    --credit: 158 76% 32%;
+    --credit: 167 75% 38%;
     --credit-foreground: 0 0% 100%;
-    --debit: 350 78% 52%;
+    --debit: 15 88% 52%;
     --debit-foreground: 0 0% 100%;
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
-    --card: 222 41% 10%;
-    --card-foreground: 210 40% 96%;
-    --popover: 222 41% 10%;
-    --popover-foreground: 210 40% 96%;
-    --primary: 160 72% 45%;
-    --primary-foreground: 222 47% 6%;
-    --secondary: 217 33% 16%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 217 33% 15%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 18%;
-    --accent-foreground: 210 40% 96%;
+    --background: 220 7% 10%;
+    --foreground: 0 0% 96%;
+    --card: 220 6% 14%;
+    --card-foreground: 0 0% 96%;
+    --popover: 220 6% 14%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 167 75% 43%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 6% 18%;
+    --secondary-foreground: 0 0% 94%;
+    --muted: 220 6% 17%;
+    --muted-foreground: 220 6% 63%;
+    --accent: 220 6% 20%;
+    --accent-foreground: 0 0% 98%;
     --destructive: 0 68% 54%;
     --destructive-foreground: 0 0% 100%;
-    --border: 217 28% 19%;
-    --input: 217 28% 20%;
-    --ring: 160 72% 45%;
-    --credit: 158 68% 48%;
-    --credit-foreground: 222 47% 6%;
-    --debit: 350 84% 62%;
-    --debit-foreground: 222 47% 6%;
+    --border: 220 6% 21%;
+    --input: 220 6% 22%;
+    --ring: 167 75% 43%;
+    --credit: 167 75% 45%;
+    --credit-foreground: 220 7% 10%;
+    --debit: 15 95% 58%;
+    --debit-foreground: 220 7% 10%;
   }
 }
 
@@ -70,4 +70,13 @@
 /* Tabular numerals for crisp INR financial alignment */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars on horizontal pill bars while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

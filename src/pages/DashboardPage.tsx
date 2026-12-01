@@ -109,9 +109,9 @@ export function DashboardPage({ onOpenAddExpense }: { onOpenAddExpense: () => vo
             <p
               className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
                 personalSummary.netBalancePaise > 0
-                  ? "text-emerald-600 dark:text-emerald-400"
+                  ? "text-[hsl(var(--credit))]"
                   : personalSummary.netBalancePaise < 0
-                    ? "text-rose-600 dark:text-rose-400"
+                    ? "text-[hsl(var(--debit))]"
                     : ""
               }`}
             >
