@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, HelpCircle } from "lucide-react";
-import { formatPaise } from "@/lib/finance/money";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { computeMonthlyGroupTotalsWindow, shiftMonthKey } from "@/lib/finance/groupTotals";
+import { formatPaise } from "@/lib/finance/money";
 import { getMonthKeyIST } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/domain";
@@ -59,196 +61,223 @@ export function GroupTotalsPanel({ groupName, expenses, userId }: GroupTotalsPan
   const canShiftForward = windowEndMonth < currentMonthKey;
 
   return (
-    <div className="mx-auto w-full max-w-lg rounded-3xl border border-white/10 bg-[#15181c] p-6 text-white shadow-xl">
-      {/* Header: Group Name, Month Subtitle & Help (?) */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">{groupName}</h2>
-          <p className="mt-1 text-base font-medium text-slate-300">
-            {selected.fullLabel} group spending
-          </p>
-        </div>
+    <div className="grid gap-4 lg:grid-cols-2">
+      {/* Left Card: Monthly Spending Chart */}
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>{selected.fullLabel} group spending</CardTitle>
+            <CardDescription className="mt-1">
+              {groupName} · Tap any month bar to inspect its totals.
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Previous months"
+              onClick={() => handleShiftWindow(-1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Next months"
+              disabled={!canShiftForward}
+              onClick={() => handleShiftWindow(1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant={showHelp ? "secondary" : "ghost"}
+              size="icon"
+              aria-label="Totals help"
+              aria-expanded={showHelp}
+              onClick={() => setShowHelp((v) => !v)}
+            >
+              <HelpCircle className="h-4 w-4" />
+            </Button>
+          </div>
+        </CardHeader>
 
-        <button
-          type="button"
-          aria-label="Totals help"
-          aria-expanded={showHelp}
-          onClick={() => setShowHelp((v) => !v)}
-          className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 transition focus:outline-none focus:ring-2 focus:ring-[#3b9ae1]",
-            showHelp
-              ? "bg-[#3b9ae1]/25 text-[#5cb3f5]"
-              : "bg-white/[0.06] text-white hover:bg-white/15",
+        <CardContent>
+          {showHelp && (
+            <div className="mb-4 rounded-xl border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+              <p>
+                <span className="font-semibold text-foreground">Total spent</span> is the sum of all
+                group expenses recorded in the selected month.
+              </p>
+              <p className="mt-1">
+                <span className="font-semibold text-foreground">Your share</span> is your portion of
+                those group expenses based on each expense split.
+              </p>
+            </div>
           )}
-        >
-          <HelpCircle className="h-5 w-5" />
-        </button>
-      </div>
 
-      {/* Optional Help Banner */}
-      {showHelp && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 text-xs leading-relaxed text-slate-300">
-          <p>
-            <span className="font-semibold text-[#5cb3f5]">Total spent</span> is the sum of all
-            group expenses recorded in the selected month.
-          </p>
-          <p className="mt-1.5">
-            <span className="font-semibold text-[#3b89c9]">Your share</span> is your portion of
-            those group expenses based on each expense split. Tap any month bar to inspect it.
-          </p>
-        </div>
-      )}
+          <div className="relative mt-2 h-48">
+            {/* Dashed Horizontal Gridlines */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 bottom-8 flex flex-col justify-between">
+              <div className="border-t border-dashed border-border" />
+              <div className="border-t border-dashed border-border" />
+              <div className="border-t border-dashed border-border" />
+              <div className="border-t border-dashed border-border" />
+            </div>
 
-      {/* 3-Month Bar Chart */}
-      <div className="relative mt-7 px-2">
-        {/* Window Navigation Arrows */}
-        <div className="mb-2 flex items-center justify-between">
-          <button
-            type="button"
-            aria-label="Previous months"
-            onClick={() => handleShiftWindow(-1)}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Next months"
-            disabled={!canShiftForward}
-            onClick={() => handleShiftWindow(1)}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-25"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="relative h-48">
-          {/* Dashed Horizontal Gridlines */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 bottom-8 flex flex-col justify-between">
-            <div className="border-t border-dashed border-white/15" />
-            <div className="border-t border-dashed border-white/15" />
-            <div className="border-t border-dashed border-white/15" />
-            <div className="border-t border-dashed border-white/15" />
-          </div>
-
-          {/* Bars */}
-          <div className="relative z-10 grid h-full grid-cols-3 items-end gap-4 px-4">
-            {months.map((m) => {
-              const isSelected = m.monthKey === selected.monthKey;
-              const hasSpend = m.totalSpentPaise > 0 && maxTotalPaise > 0;
-              const outerPct = hasSpend
-                ? Math.max(18, Math.round((m.totalSpentPaise / maxTotalPaise) * 100))
-                : 0;
-              const shareRatio =
-                m.totalSpentPaise > 0
-                  ? Math.min(100, Math.max(0, Math.round((m.mySharePaise / m.totalSpentPaise) * 100)))
+            {/* 3-Month Pill Bars */}
+            <div className="relative z-10 grid h-full grid-cols-3 items-end gap-4 px-2 sm:px-6">
+              {months.map((m) => {
+                const isSelected = m.monthKey === selected.monthKey;
+                const hasSpend = m.totalSpentPaise > 0 && maxTotalPaise > 0;
+                const outerPct = hasSpend
+                  ? Math.max(18, Math.round((m.totalSpentPaise / maxTotalPaise) * 100))
                   : 0;
+                const shareRatio =
+                  m.totalSpentPaise > 0
+                    ? Math.min(
+                        100,
+                        Math.max(0, Math.round((m.mySharePaise / m.totalSpentPaise) * 100)),
+                      )
+                    : 0;
 
-              return (
-                <button
-                  key={m.monthKey}
-                  type="button"
-                  onClick={() => setSelectedMonthKey(m.monthKey)}
-                  aria-label={`Select ${m.fullLabel}`}
-                  aria-pressed={isSelected}
-                  className="group flex h-full flex-col items-center justify-end focus:outline-none"
-                >
-                  {/* Bar Area */}
-                  <div className="flex h-40 w-full items-end justify-center pb-2">
-                    {hasSpend ? (
-                      <div
-                        style={{ height: `${outerPct}%` }}
-                        className={cn(
-                          "relative flex w-14 items-end overflow-hidden rounded-xl border-2 p-0.5 transition-all duration-300 sm:w-16",
-                          isSelected
-                            ? "border-[#63b8f6] bg-[#3b9ae1]/90 shadow-[0_0_20px_rgba(59,154,225,0.28)]"
-                            : "border-[#eef2f6] bg-[#eef2f6] group-hover:border-white group-hover:bg-white",
-                        )}
-                      >
-                        {m.mySharePaise > 0 && (
-                          <div
-                            style={{ height: `${Math.max(16, shareRatio)}%` }}
-                            className={cn(
-                              "w-full rounded-[9px] transition-all duration-300",
-                              isSelected
-                                ? "bg-[#195a8e]"
-                                : "border border-[#7b90a6]/60 bg-[#9eb1c4]",
-                            )}
-                          />
-                        )}
-                      </div>
-                    ) : (
-                      <div
-                        className={cn(
-                          "h-2 w-14 rounded-full transition-colors sm:w-16",
-                          isSelected ? "bg-[#3b9ae1]" : "bg-white/20 group-hover:bg-white/35",
-                        )}
-                      />
-                    )}
-                  </div>
-
-                  {/* Month Label */}
-                  <span
-                    className={cn(
-                      "mt-1 text-xs tracking-wider transition-colors",
-                      isSelected
-                        ? "font-bold text-white"
-                        : "font-semibold text-slate-400 group-hover:text-slate-200",
-                    )}
+                return (
+                  <button
+                    key={m.monthKey}
+                    type="button"
+                    onClick={() => setSelectedMonthKey(m.monthKey)}
+                    aria-label={`Select ${m.fullLabel}`}
+                    aria-pressed={isSelected}
+                    className="group flex h-full flex-col items-center justify-end focus:outline-none"
                   >
-                    {m.shortLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+                    <div className="flex h-40 w-full items-end justify-center pb-2">
+                      {hasSpend ? (
+                        <div
+                          style={{ height: `${outerPct}%` }}
+                          className={cn(
+                            "relative flex w-14 items-end overflow-hidden rounded-xl border-2 p-0.5 transition-all duration-300 sm:w-16",
+                            isSelected
+                              ? "border-primary bg-primary/20 shadow-sm"
+                              : "border-border bg-muted/70 group-hover:border-primary/50 group-hover:bg-muted",
+                          )}
+                        >
+                          {m.mySharePaise > 0 && (
+                            <div
+                              style={{ height: `${Math.max(16, shareRatio)}%` }}
+                              className={cn(
+                                "w-full rounded-[9px] transition-all duration-300",
+                                isSelected
+                                  ? "bg-primary"
+                                  : "bg-muted-foreground/35 group-hover:bg-muted-foreground/50",
+                              )}
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          className={cn(
+                            "h-2 w-14 rounded-full transition-colors sm:w-16",
+                            isSelected
+                              ? "bg-primary"
+                              : "bg-muted-foreground/25 group-hover:bg-muted-foreground/45",
+                          )}
+                        />
+                      )}
+                    </div>
 
-      {/* Totals Breakdown */}
-      <div className="mt-8 space-y-6">
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowHelp((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/95 hover:text-white"
-          >
-            <span>Total spent</span>
-            <HelpCircle className="h-4 w-4 text-slate-300" />
-          </button>
-          <div className="mt-2 flex items-center gap-3">
-            <span className="h-7 w-1.5 rounded-full bg-[#3b9ae1]" />
-            <span className="font-mono text-3xl font-bold tabular-nums tracking-tight text-[#3b9ae1]">
-              {formatPaise(selected.totalSpentPaise)}
-            </span>
+                    <span
+                      className={cn(
+                        "mt-1 text-xs tracking-wider transition-colors",
+                        isSelected
+                          ? "font-bold text-foreground"
+                          : "font-semibold text-muted-foreground group-hover:text-foreground",
+                      )}
+                    >
+                      {m.shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowHelp((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/95 hover:text-white"
-          >
-            <span>Your share</span>
-            <HelpCircle className="h-4 w-4 text-slate-300" />
-          </button>
-          <div className="mt-2 flex items-center gap-3">
-            <span className="h-7 w-1.5 rounded-full bg-[#24689e]" />
-            <span className="font-mono text-3xl font-bold tabular-nums tracking-tight text-[#2b77b3]">
-              {formatPaise(selected.mySharePaise)}
-            </span>
-          </div>
-          <p className="mt-2.5 text-sm text-slate-300">
-            {selected.sharePercent}% of total group spending
-          </p>
-        </div>
-      </div>
+      {/* Right Column: Monthly Breakdown + All-Time Summary */}
+      <div className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>{selected.fullLabel} Breakdown</CardTitle>
+            <CardDescription>
+              {selected.expenseCount} {selected.expenseCount === 1 ? "expense" : "expenses"} in{" "}
+              {selected.fullLabel}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between rounded-xl border bg-muted/30 px-4 py-3">
+              <div className="flex items-center gap-3">
+                <span className="h-7 w-1.5 rounded-full bg-primary/40" />
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Total spent</p>
+                  <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
+                    {formatPaise(selected.totalSpentPaise)}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs text-muted-foreground">Group total</span>
+            </div>
 
-      {/* All-time summary footer */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-slate-400">
-        <span>All-time group: {formatPaise(allTimeTotals.totalSpentPaise)}</span>
-        <span>You paid: {formatPaise(allTimeTotals.myPaidPaise)}</span>
+            <div className="flex items-center justify-between rounded-xl border bg-muted/30 px-4 py-3">
+              <div className="flex items-center gap-3">
+                <span className="h-7 w-1.5 rounded-full bg-primary" />
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Your share</p>
+                  <p className="font-mono text-2xl font-bold tabular-nums text-primary">
+                    {formatPaise(selected.mySharePaise)}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-medium text-muted-foreground">
+                {selected.sharePercent}% of group spending
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+              <span>You paid in {selected.fullLabel}</span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {formatPaise(selected.myPaidPaise)}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">All-Time Group Totals</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl border px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">Group total</p>
+              <p className="mt-1 font-mono text-sm font-bold tabular-nums sm:text-base">
+                {formatPaise(allTimeTotals.totalSpentPaise)}
+              </p>
+            </div>
+            <div className="rounded-xl border px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">You paid</p>
+              <p className="mt-1 font-mono text-sm font-bold tabular-nums text-[hsl(var(--credit))] sm:text-base">
+                {formatPaise(allTimeTotals.myPaidPaise)}
+              </p>
+            </div>
+            <div className="rounded-xl border px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">Your share</p>
+              <p className="mt-1 font-mono text-sm font-bold tabular-nums text-[hsl(var(--debit))] sm:text-base">
+                {formatPaise(allTimeTotals.mySharePaise)}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
