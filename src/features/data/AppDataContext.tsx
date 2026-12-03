@@ -108,6 +108,7 @@ interface AppDataContextValue {
   ) => Promise<void>;
   toggleSimplifyDebts: (groupId: string, enabled: boolean) => Promise<void>;
   archiveGroup: (groupId: string, archived: boolean) => Promise<void>;
+  deleteGroup: (groupId: string) => Promise<void>;
   removeMember: (groupId: string, userId: string) => Promise<void>;
   createExpense: (input: CreateExpenseInput) => Promise<{ queuedOffline: boolean }>;
   updateExpense: (input: UpdateExpenseInput) => Promise<void>;
@@ -520,6 +521,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     await refreshAll();
   };
 
+  const deleteGroup = async (groupId: string) => {
+    const { error } = await supabase.rpc("delete_group_tx", {
+      p_group_id: groupId,
+    });
+    if (error) throw error;
+    setGroups((prev) => prev.filter((g) => g.id !== groupId));
+    await refreshAll();
+  };
+
   const removeMember = async (groupId: string, userId: string) => {
     const { error } = await supabase.rpc("remove_group_member_tx", {
       p_group_id: groupId,
@@ -758,6 +768,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         updateGroup,
         toggleSimplifyDebts,
         archiveGroup,
+        deleteGroup,
         removeMember,
         createExpense,
         updateExpense,

@@ -13,6 +13,7 @@ import {
   ReceiptText,
   Search,
   Settings,
+  Trash2,
   UserMinus,
   UserPlus,
   Users,
@@ -31,6 +32,14 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
@@ -67,6 +76,7 @@ export function GroupDetailPage() {
     balancesByGroup,
     simplifiedByGroup,
     archiveGroup,
+    deleteGroup,
     toggleSimplifyDebts,
     removeMember,
     cancelSettlement,
@@ -76,6 +86,7 @@ export function GroupDetailPage() {
   const group = groups.find((g) => g.id === groupId);
   const members = membersByGroup[groupId] ?? [];
   const myMembership = members.find((m) => m.user_id === user?.id);
+  const isCreator = myMembership?.role === "creator" || group?.created_by === user?.id;
   const isAdmin = myMembership?.role === "creator" || myMembership?.role === "admin";
 
   const [activeTab, setActiveTab] = useState<GroupViewTab>("expenses");
@@ -87,6 +98,8 @@ export function GroupDetailPage() {
   const [catFilter, setCatFilter] = useState<string>("all");
 
   const [editGroupOpen, setEditGroupOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -316,6 +329,17 @@ export function GroupDetailPage() {
                     </>
                   )}
                 </Button>
+                {isCreator && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => setDeleteConfirmOpen(true)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete Group
+                  </Button>
+                )}
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
@@ -1033,6 +1057,52 @@ export function GroupDetailPage() {
         prefillToUserId={settlePrefill.to}
         prefillAmountPaise={settlePrefill.amount}
       />
+
+      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete &ldquo;{group.name}&rdquo;?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete the group, all expenses, and all settlements for every
+              member. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deletingGroup}
+              onClick={() => setDeleteConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletingGroup}
+              onClick={async () => {
+                setDeletingGroup(true);
+                try {
+                  await deleteGroup(group.id);
+                  toast({ title: `Deleted "${group.name}"`, variant: "success" });
+                  setDeleteConfirmOpen(false);
+                  navigate("/groups");
+                } catch (err) {
+                  toast({
+                    title: "Could not delete group",
+                    description: err instanceof Error ? err.message : "Error",
+                    variant: "error",
+                  });
+                } finally {
+                  setDeletingGroup(false);
+                }
+              }}
+            >
+              {deletingGroup ? "Deleting..." : "Delete Group"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
