@@ -383,25 +383,39 @@ export function GroupDetailPage() {
             {myBalance === 0
               ? "You are all settled up in this group"
               : myBalance > 0
-                ? (
-                  <>
-                    You are owed{" "}
-                    <span className="font-semibold tabular-nums text-[hsl(var(--credit))]">
-                      {formatPaise(myBalance)}
-                    </span>{" "}
-                    overall
-                  </>
-                )
-                : (
-                  <>
-                    You owe{" "}
-                    <span className="font-semibold tabular-nums text-[hsl(var(--debit))]">
-                      {formatPaise(Math.abs(myBalance))}
-                    </span>{" "}
-                    overall
-                  </>
-                )}
+                ? "You are owed overall"
+                : "You owe overall"}
           </p>
+        ) : group.simplify_debts !== false ? (
+          <div className="space-y-1">
+            {mySimplifiedDebts.map((debt) => {
+              const iAmLender = debt.toUserId === user?.id;
+              const otherId = iAmLender ? debt.fromUserId : debt.toUserId;
+              const otherName = profilesById[otherId]?.full_name ?? "Member";
+              return (
+                <p
+                  key={`${debt.fromUserId}-${debt.toUserId}`}
+                  className="text-[15px] font-medium text-foreground"
+                >
+                  {iAmLender ? (
+                    <>
+                      {otherName} owes you{" "}
+                      <span className="font-semibold tabular-nums text-[hsl(var(--credit))]">
+                        {formatPaise(debt.amountPaise)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      You owe {otherName}{" "}
+                      <span className="font-semibold tabular-nums text-[hsl(var(--debit))]">
+                        {formatPaise(debt.amountPaise)}
+                      </span>
+                    </>
+                  )}
+                </p>
+              );
+            })}
+          </div>
         ) : (
           <div>
             <button
