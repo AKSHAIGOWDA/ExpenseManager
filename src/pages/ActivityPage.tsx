@@ -1,14 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, BellRing, CheckCheck, History } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useAppData } from "@/features/data/AppDataContext";
 import { supabase } from "@/lib/supabase";
-import { syncPushSubscription } from "@/lib/notifications/webPush";
+import {
+  syncPushSubscription,
+  unsubscribePushSubscription,
+} from "@/lib/notifications/webPush";
 import { formatDateTimeIST } from "@/lib/timezone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 
@@ -67,45 +71,66 @@ export function ActivityPage() {
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
     supportsBrowserNotifications ? Notification.permission : "denied",
   );
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(false);
+  const [togglingAlerts, setTogglingAlerts] = useState(false);
   const [testingPush, setTestingPush] = useState(false);
 
-  const handleEnableBrowserAlerts = async () => {
-    if (!supportsBrowserNotifications) return;
-    const result = await Notification.requestPermission();
-    setNotifPermission(result);
-    if (result === "granted" && user) {
-      try {
+  useEffect(() => {
+    if (!supportsBrowserNotifications || Notification.permission !== "granted") {
+      setAlertsEnabled(false);
+      return;
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.pushManager?.getSubscription())
+        .then((sub) => setAlertsEnabled(Boolean(sub)))
+        .catch(() => setAlertsEnabled(true));
+    } else {
+      setAlertsEnabled(true);
+    }
+  }, [supportsBrowserNotifications]);
+
+  const handleToggleAlerts = async (checked: boolean) => {
+    if (!supportsBrowserNotifications || !user) return;
+    setTogglingAlerts(true);
+    try {
+      if (checked) {
+        const result =
+          Notification.permission === "granted"
+            ? "granted"
+            : await Notification.requestPermission();
+        setNotifPermission(result);
+        if (result !== "granted") {
+          setAlertsEnabled(false);
+          toast({
+            title: "Permission not granted",
+            description: "Allow notifications in your browser/phone settings to enable alerts.",
+            variant: "error",
+          });
+          return;
+        }
         const synced = await syncPushSubscription(user.id);
+        setAlertsEnabled(true);
         toast({
           title: synced ? "Mobile & browser push alerts enabled" : "In-app & browser alerts enabled",
           variant: "success",
         });
-      } catch (err) {
+      } else {
+        await unsubscribePushSubscription(user.id);
+        setAlertsEnabled(false);
         toast({
-          title: "Browser alerts enabled",
-          description:
-            err instanceof Error ? err.message : "Could not save background push subscription",
+          title: "Push alerts disabled on this device",
+          variant: "success",
         });
       }
-    }
-  };
-
-  const handleResyncPush = async () => {
-    if (!user) return;
-    try {
-      const synced = await syncPushSubscription(user.id);
-      toast({
-        title: synced
-          ? "Device push subscription synced"
-          : "Missing VAPID key or push support on this device",
-        variant: synced ? "success" : "error",
-      });
     } catch (err) {
       toast({
-        title: "Push sync failed",
-        description: err instanceof Error ? err.message : "Could not sync push subscription",
+        title: "Could not update alerts",
+        description: err instanceof Error ? err.message : "Unknown error",
         variant: "error",
       });
+    } finally {
+      setTogglingAlerts(false);
     }
   };
 
@@ -179,35 +204,6 @@ export function ActivityPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {supportsBrowserNotifications && notifPermission === "default" && (
-            <Button variant="outline" size="sm" onClick={handleEnableBrowserAlerts}>
-              <BellRing className="h-4 w-4" />
-              Enable Alerts
-            </Button>
-          )}
-          {supportsBrowserNotifications && notifPermission === "granted" && (
-            <>
-              <button
-                type="button"
-                onClick={handleResyncPush}
-                title="Tap to re-sync this device's push subscription"
-                className="focus:outline-none"
-              >
-                <Badge variant="credit" className="cursor-pointer gap-1 py-1 hover:opacity-90">
-                  <BellRing className="h-3 w-3" />
-                  Alerts On
-                </Badge>
-              </button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={testingPush}
-                onClick={handleTestPush}
-              >
-                {testingPush ? "Sending..." : "Test Push"}
-              </Button>
-            </>
-          )}
           {unreadCount > 0 && (
             <Button variant="outline" size="sm" onClick={markAllNotificationsRead}>
               <CheckCheck className="h-4 w-4" />
@@ -216,6 +212,58 @@ export function ActivityPage() {
           )}
         </div>
       </div>
+
+      {/* Device Push Alerts Card */}
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex items-start gap-3">
+            <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <div>
+              <p className="text-sm font-semibold">Mobile &amp; Browser Push Alerts</p>
+              {!supportsBrowserNotifications ? (
+                <p className="text-xs text-muted-foreground">
+                  On iPhone/iPad, tap <strong>Share → Add to Home Screen</strong> and open the
+                  installed app to enable push alerts.
+                </p>
+              ) : notifPermission === "denied" ? (
+                <p className="text-xs text-destructive">
+                  Notifications are blocked in your browser/phone settings. Allow them in Site
+                  Settings and reload.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {alertsEnabled
+                    ? "Enabled on this device. You will be alerted when group members add expenses or settlements."
+                    : "Turn on to receive push notifications on this device."}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {supportsBrowserNotifications && notifPermission !== "denied" && (
+              <>
+                {alertsEnabled && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={testingPush}
+                    onClick={handleTestPush}
+                  >
+                    {testingPush ? "Sending..." : "Test Push"}
+                  </Button>
+                )}
+                <Switch
+                  aria-label="Enable push alerts"
+                  checked={alertsEnabled}
+                  disabled={togglingAlerts}
+                  onCheckedChange={handleToggleAlerts}
+                />
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       <Tabs defaultValue="notifications">
         <TabsList>

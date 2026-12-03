@@ -64,3 +64,21 @@ export async function syncPushSubscription(userId: string): Promise<boolean> {
   if (error) throw error;
   return true;
 }
+
+/**
+ * Unsubscribes the current browser/PWA from Web Push and removes its row from Supabase.
+ */
+export async function unsubscribePushSubscription(userId: string): Promise<void> {
+  if (!isWebPushSupported()) return;
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const endpoint = subscription.endpoint;
+    await subscription.unsubscribe();
+    await supabase
+      .from("push_subscriptions")
+      .delete()
+      .eq("user_id", userId)
+      .eq("endpoint", endpoint);
+  }
+}
