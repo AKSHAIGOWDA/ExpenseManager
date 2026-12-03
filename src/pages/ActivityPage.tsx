@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Bell, BellRing, CheckCheck, History } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useAppData } from "@/features/data/AppDataContext";
+import { supabase } from "@/lib/supabase";
 import { syncPushSubscription } from "@/lib/notifications/webPush";
 import { formatDateTimeIST } from "@/lib/timezone";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +67,7 @@ export function ActivityPage() {
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
     supportsBrowserNotifications ? Notification.permission : "denied",
   );
+  const [testingPush, setTestingPush] = useState(false);
 
   const handleEnableBrowserAlerts = async () => {
     if (!supportsBrowserNotifications) return;
@@ -107,6 +109,56 @@ export function ActivityPage() {
     }
   };
 
+  const handleTestPush = async () => {
+    if (!user) return;
+    setTestingPush(true);
+    try {
+      const synced = await syncPushSubscription(user.id);
+      if (!synced) {
+        toast({
+          title: "Cannot test push",
+          description: "Missing VITE_VAPID_PUBLIC_KEY or notification permission on this device.",
+          variant: "error",
+        });
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke("send-push-notification", {
+        body: {
+          type: "INSERT",
+          table: "notifications",
+          record: {
+            id: crypto.randomUUID(),
+            user_id: user.id,
+            group_id: null,
+            title: "KhataFlow Test Push",
+            body: "Mobile push notifications are working!",
+          },
+        },
+      });
+      if (error) {
+        toast({
+          title: "Edge Function failed",
+          description: error.message,
+          variant: "error",
+        });
+        return;
+      }
+      toast({
+        title: `Push response: sent ${String((data as { sent?: number } | null)?.sent ?? 0)}`,
+        description: "Check your notification bar!",
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: "Test push failed",
+        description: err instanceof Error ? err.message : "Unknown error",
+        variant: "error",
+      });
+    } finally {
+      setTestingPush(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -124,17 +176,27 @@ export function ActivityPage() {
             </Button>
           )}
           {supportsBrowserNotifications && notifPermission === "granted" && (
-            <button
-              type="button"
-              onClick={handleResyncPush}
-              title="Tap to re-sync this device's push subscription"
-              className="focus:outline-none"
-            >
-              <Badge variant="credit" className="cursor-pointer gap-1 py-1 hover:opacity-90">
-                <BellRing className="h-3 w-3" />
-                Alerts On
-              </Badge>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleResyncPush}
+                title="Tap to re-sync this device's push subscription"
+                className="focus:outline-none"
+              >
+                <Badge variant="credit" className="cursor-pointer gap-1 py-1 hover:opacity-90">
+                  <BellRing className="h-3 w-3" />
+                  Alerts On
+                </Badge>
+              </button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={testingPush}
+                onClick={handleTestPush}
+              >
+                {testingPush ? "Sending..." : "Test Push"}
+              </Button>
+            </>
           )}
           {unreadCount > 0 && (
             <Button variant="outline" size="sm" onClick={markAllNotificationsRead}>
