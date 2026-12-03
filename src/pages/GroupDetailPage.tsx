@@ -380,7 +380,7 @@ export function GroupDetailPage() {
       {/* Personal Net Balance Summary Line (Splitwise style) */}
       <div className="px-4 sm:px-0">
         {mySimplifiedDebts.length === 0 ? (
-          <p className="text-[15px] font-medium text-muted-foreground">
+          <p className="text-sm font-medium text-muted-foreground">
             {myBalance === 0
               ? "You are all settled up in this group"
               : myBalance > 0
@@ -396,7 +396,7 @@ export function GroupDetailPage() {
               return (
                 <p
                   key={`${debt.fromUserId}-${debt.toUserId}`}
-                  className="text-[15px] font-medium text-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
                   {iAmLender ? (
                     <>
@@ -423,7 +423,7 @@ export function GroupDetailPage() {
               type="button"
               onClick={() => setBalanceSummaryExpanded((v) => !v)}
               aria-expanded={balanceSummaryExpanded}
-              className="flex w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-foreground transition hover:opacity-90"
+              className="flex w-full items-center justify-between gap-2 text-left text-sm font-semibold text-foreground transition hover:opacity-90"
             >
               <span>
                 {myBalance > 0 ? (
@@ -462,7 +462,7 @@ export function GroupDetailPage() {
                   return (
                     <p
                       key={`${debt.fromUserId}-${debt.toUserId}`}
-                      className="text-[15px] font-medium text-foreground"
+                      className="text-sm font-medium text-foreground"
                     >
                       {iAmLender ? (
                         <>
