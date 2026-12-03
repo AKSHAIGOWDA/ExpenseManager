@@ -31,7 +31,11 @@ Deno.serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
     const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
-    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@khataflow.app";
+    const rawSubject = (Deno.env.get("VAPID_SUBJECT") || "mailto:admin@khataflow.app").trim();
+    const vapidSubject =
+      rawSubject.startsWith("mailto:") || rawSubject.startsWith("https://")
+        ? rawSubject
+        : `mailto:${rawSubject}`;
 
     if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey) {
       return new Response(
