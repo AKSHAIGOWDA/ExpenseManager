@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Ban,
   Edit3,
+  GitFork,
   ReceiptText,
   Search,
   Settings,
@@ -29,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { AddEditExpenseDialog } from "@/components/expenses/AddEditExpenseDialog";
 import { CategoryIconBadge } from "@/components/expenses/CategoryIconBadge";
@@ -62,6 +64,7 @@ export function GroupDetailPage() {
     balancesByGroup,
     simplifiedByGroup,
     archiveGroup,
+    toggleSimplifyDebts,
     removeMember,
     cancelSettlement,
   } = useAppData();
@@ -75,6 +78,7 @@ export function GroupDetailPage() {
   const [activeTab, setActiveTab] = useState<GroupViewTab>("expenses");
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [simplifyLearnMore, setSimplifyLearnMore] = useState(false);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState<string>("all");
 
@@ -285,34 +289,87 @@ export function GroupDetailPage() {
 
       {/* Collapsible Settings Drawer */}
       {settingsOpen && (
-        <div className="mx-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 sm:mx-0">
-          {isAdmin ? (
-            <>
-              <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
-                <UserPlus className="h-4 w-4" />
-                Invite Member
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setEditGroupOpen(true)}>
-                <Edit3 className="h-4 w-4" />
-                Edit Group
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleToggleArchive}>
-                {group.is_archived ? (
-                  <>
-                    <ArchiveRestore className="h-4 w-4" /> Restore
-                  </>
-                ) : (
-                  <>
-                    <Archive className="h-4 w-4" /> Archive
-                  </>
-                )}
-              </Button>
-            </>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Only group admins can edit or archive this group.
-            </p>
-          )}
+        <div className="mx-4 space-y-3 rounded-xl border bg-card p-3.5 sm:mx-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin ? (
+              <>
+                <Button variant="outline" size="sm" onClick={() => setInviteOpen(true)}>
+                  <UserPlus className="h-4 w-4" />
+                  Invite Member
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setEditGroupOpen(true)}>
+                  <Edit3 className="h-4 w-4" />
+                  Edit Group
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleToggleArchive}>
+                  {group.is_archived ? (
+                    <>
+                      <ArchiveRestore className="h-4 w-4" /> Restore
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="h-4 w-4" /> Archive
+                    </>
+                  )}
+                </Button>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Only group admins can edit or archive this group.
+              </p>
+            )}
+          </div>
+
+          <div className="border-t pt-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <GitFork className="mt-0.5 h-5 w-5 shrink-0 rotate-180 text-muted-foreground" />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Simplify group debts</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Automatically combines debts to reduce the total number of repayments between
+                    group members.{" "}
+                    <button
+                      type="button"
+                      onClick={() => setSimplifyLearnMore((v) => !v)}
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      {simplifyLearnMore ? "Hide" : "Learn more"}
+                    </button>
+                  </p>
+                  {simplifyLearnMore && (
+                    <p className="mt-2 rounded-lg border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+                      When enabled, if A owes B ₹100 and B owes C ₹100, KhataFlow simplifies this
+                      to a single transfer: A pays C ₹100. When disabled, direct member-to-member
+                      debts are shown instead. Every member&apos;s net balance remains identical.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Switch
+                aria-label="Simplify group debts"
+                checked={group.simplify_debts !== false}
+                disabled={!isAdmin}
+                onCheckedChange={async (checked) => {
+                  try {
+                    await toggleSimplifyDebts(group.id, checked);
+                    toast({
+                      title: checked
+                        ? "Debt simplification enabled"
+                        : "Debt simplification disabled",
+                      variant: "success",
+                    });
+                  } catch (err) {
+                    toast({
+                      title: "Could not update setting",
+                      description: err instanceof Error ? err.message : "Error",
+                      variant: "error",
+                    });
+                  }
+                }}
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -525,9 +582,15 @@ export function GroupDetailPage() {
         <div className="grid gap-4 px-4 sm:px-0 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Suggested Debt Simplification</CardTitle>
+              <CardTitle>
+                {group.simplify_debts !== false
+                  ? "Suggested Debt Simplification"
+                  : "Direct Pairwise Debts"}
+              </CardTitle>
               <CardDescription>
-                Minimum repayments preserving every member&apos;s exact net balance.
+                {group.simplify_debts !== false
+                  ? "Minimum repayments preserving every member's exact net balance."
+                  : "Debt simplification is off. Showing direct member-to-member balances."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

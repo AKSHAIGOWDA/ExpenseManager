@@ -1,4 +1,4 @@
-import type { SimplifiedDebt, UserGroupBalance } from "@/types/domain";
+import type { Expense, Settlement, SimplifiedDebt, UserGroupBalance } from "@/types/domain";
 
 /**
  * Simplifies group debts while preserving every member's exact net balance.
@@ -43,4 +43,56 @@ export function simplifyDebts(balances: UserGroupBalance[]): SimplifiedDebt[] {
   }
 
   return transfers;
+}
+
+/**
+ * Computes direct pairwise debts (unsimplified) between members from group expenses
+ * and completed settlements. Each unordered pair (A, B) is netted to a single direction.
+ */
+export function computePairwiseDebts(
+  expenses: Expense[],
+  settlements: Settlement[],
+): SimplifiedDebt[] {
+  // Keyed by `${sortedA}::${sortedB}` where positive = A owes B, negative = B owes A
+  const pairNet = new Map<string, number>();
+
+  const addDirectedDebt = (fromUserId: string, toUserId: string, amountPaise: number) => {
+    if (!fromUserId || !toUserId || fromUserId === toUserId || amountPaise === 0) return;
+    const [a, b] =
+      fromUserId.localeCompare(toUserId) < 0 ? [fromUserId, toUserId] : [toUserId, fromUserId];
+    const key = `${a}::${b}`;
+    const sign = fromUserId === a ? 1 : -1;
+    pairNet.set(key, (pairNet.get(key) ?? 0) + sign * amountPaise);
+  };
+
+  for (const exp of expenses) {
+    if (exp.deleted_at) continue;
+    for (const split of exp.expense_splits ?? []) {
+      addDirectedDebt(split.user_id, exp.paid_by, split.share_paise);
+    }
+  }
+
+  for (const st of settlements) {
+    if (st.status !== "completed") continue;
+    // from_user_id paid to_user_id, reducing what from_user_id owes to_user_id
+    addDirectedDebt(st.to_user_id, st.from_user_id, st.amount_paise);
+  }
+
+  const transfers: SimplifiedDebt[] = [];
+  for (const [key, net] of pairNet.entries()) {
+    if (net === 0) continue;
+    const [a, b] = key.split("::");
+    transfers.push({
+      fromUserId: net > 0 ? a : b,
+      toUserId: net > 0 ? b : a,
+      amountPaise: Math.abs(net),
+    });
+  }
+
+  return transfers.sort(
+    (x, y) =>
+      y.amountPaise - x.amountPaise ||
+      x.fromUserId.localeCompare(y.fromUserId) ||
+      x.toUserId.localeCompare(y.toUserId),
+  );
 }

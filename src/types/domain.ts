@@ -57,6 +57,7 @@ export interface Group {
   icon: string;
   image_url: string | null;
   created_by: string;
+  simplify_debts?: boolean;
   is_archived: boolean;
   archived_at: string | null;
   created_at: string;

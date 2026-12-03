@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { GROUP_ICON_OPTIONS } from "./GroupIcon";
@@ -43,6 +44,7 @@ export function CreateEditGroupDialog({
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<GroupCategory>("Friends");
   const [icon, setIcon] = useState("users");
+  const [simplifyDebts, setSimplifyDebts] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -51,11 +53,13 @@ export function CreateEditGroupDialog({
       setDescription(existingGroup.description ?? "");
       setCategory(existingGroup.category);
       setIcon(existingGroup.icon || "users");
+      setSimplifyDebts(existingGroup.simplify_debts !== false);
     } else {
       setName("");
       setDescription("");
       setCategory("Friends");
       setIcon("users");
+      setSimplifyDebts(true);
     }
   }, [existingGroup, open]);
 
@@ -65,7 +69,13 @@ export function CreateEditGroupDialog({
     setSaving(true);
     try {
       if (existingGroup) {
-        await updateGroup(existingGroup.id, { name, description, category, icon });
+        await updateGroup(existingGroup.id, {
+          name,
+          description,
+          category,
+          icon,
+          simplify_debts: simplifyDebts,
+        });
         toast({ title: "Group updated", variant: "success" });
         onOpenChange(false);
         onSuccess?.();
@@ -158,6 +168,22 @@ export function CreateEditGroupDialog({
               rows={2}
             />
           </div>
+
+          {existingGroup && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 px-3.5 py-2.5">
+              <div>
+                <p className="text-sm font-medium">Simplify group debts</p>
+                <p className="text-xs text-muted-foreground">
+                  Automatically combines debts to reduce total repayments.
+                </p>
+              </div>
+              <Switch
+                aria-label="Simplify group debts"
+                checked={simplifyDebts}
+                onCheckedChange={setSimplifyDebts}
+              />
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

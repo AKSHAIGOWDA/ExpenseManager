@@ -11,7 +11,7 @@ import {
   calculateGroupBalances,
   calculatePersonalSummary,
 } from "@/lib/finance/balances";
-import { simplifyDebts } from "@/lib/finance/simplify";
+import { computePairwiseDebts, simplifyDebts } from "@/lib/finance/simplify";
 import {
   enqueueOfflineMutation,
   listOfflineMutations,
@@ -97,8 +97,15 @@ interface AppDataContextValue {
   }) => Promise<Group>;
   updateGroup: (
     groupId: string,
-    input: { name: string; description: string; category: GroupCategory; icon: string },
+    input: {
+      name: string;
+      description: string;
+      category: GroupCategory;
+      icon: string;
+      simplify_debts?: boolean;
+    },
   ) => Promise<void>;
+  toggleSimplifyDebts: (groupId: string, enabled: boolean) => Promise<void>;
   archiveGroup: (groupId: string, archived: boolean) => Promise<void>;
   removeMember: (groupId: string, userId: string) => Promise<void>;
   createExpense: (input: CreateExpenseInput) => Promise<{ queuedOffline: boolean }>;
@@ -108,6 +115,27 @@ interface AppDataContextValue {
   cancelSettlement: (settlementId: string, reason: string) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
+}
+
+const SIMPLIFY_PREFS_KEY = "khataflow_simplify_debts_prefs";
+
+function readSimplifyDebtsPrefs(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(SIMPLIFY_PREFS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSimplifyDebtsPref(groupId: string, enabled: boolean): void {
+  try {
+    const prefs = readSimplifyDebtsPrefs();
+    prefs[groupId] = enabled;
+    localStorage.setItem(SIMPLIFY_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 const AppDataContext = createContext<AppDataContextValue | undefined>(undefined);
@@ -200,7 +228,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
       setProfilesById(profMap);
       setMembersByGroup(memberMap);
-      setGroups((groupsRes.data ?? []) as Group[]);
+      const localPrefs = readSimplifyDebtsPrefs();
+      const loadedGroups = ((groupsRes.data ?? []) as Group[]).map((g) => ({
+        ...g,
+        simplify_debts:
+          typeof g.simplify_debts === "boolean"
+            ? g.simplify_debts
+            : (localPrefs[g.id] ?? true),
+      }));
+      setGroups(loadedGroups);
       setExpenses((expensesRes.data ?? []) as Expense[]);
       setSettlements((settlementsRes.data ?? []) as Settlement[]);
       setActivityLogs((activityRes.data ?? []) as ActivityLog[]);
@@ -308,11 +344,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const simplifiedByGroup = useMemo(() => {
     const out: Record<string, SimplifiedDebt[]> = {};
-    for (const [gid, balances] of Object.entries(balancesByGroup)) {
-      out[gid] = simplifyDebts(balances);
+    for (const group of groups) {
+      const simplifyEnabled = group.simplify_debts !== false;
+      if (simplifyEnabled) {
+        out[group.id] = simplifyDebts(balancesByGroup[group.id] ?? []);
+      } else {
+        const groupExpenses = expenses.filter((e) => e.group_id === group.id);
+        const groupSettlements = settlements.filter((s) => s.group_id === group.id);
+        out[group.id] = computePairwiseDebts(groupExpenses, groupSettlements);
+      }
     }
     return out;
-  }, [balancesByGroup]);
+  }, [groups, balancesByGroup, expenses, settlements]);
 
   const personalSummary = useMemo(() => {
     if (!user) {
@@ -356,19 +399,60 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const updateGroup = async (
     groupId: string,
-    input: { name: string; description: string; category: GroupCategory; icon: string },
+    input: {
+      name: string;
+      description: string;
+      category: GroupCategory;
+      icon: string;
+      simplify_debts?: boolean;
+    },
   ) => {
+    const patch: Record<string, unknown> = {
+      name: input.name.trim(),
+      description: input.description.trim(),
+      category: input.category,
+      icon: input.icon,
+    };
+    if (typeof input.simplify_debts === "boolean") {
+      patch.simplify_debts = input.simplify_debts;
+      writeSimplifyDebtsPref(groupId, input.simplify_debts);
+    }
+    const { error } = await supabase.from("groups").update(patch).eq("id", groupId);
+    if (error) {
+      // Fallback if 0007_group_simplify_debts.sql migration is not yet applied
+      if (
+        typeof input.simplify_debts === "boolean" &&
+        error.message?.toLowerCase().includes("simplify_debts")
+      ) {
+        const { error: retryErr } = await supabase
+          .from("groups")
+          .update({
+            name: input.name.trim(),
+            description: input.description.trim(),
+            category: input.category,
+            icon: input.icon,
+          })
+          .eq("id", groupId);
+        if (retryErr) throw retryErr;
+      } else {
+        throw error;
+      }
+    }
+    await refreshAll();
+  };
+
+  const toggleSimplifyDebts = async (groupId: string, enabled: boolean) => {
+    writeSimplifyDebtsPref(groupId, enabled);
+    setGroups((prev) =>
+      prev.map((g) => (g.id === groupId ? { ...g, simplify_debts: enabled } : g)),
+    );
     const { error } = await supabase
       .from("groups")
-      .update({
-        name: input.name.trim(),
-        description: input.description.trim(),
-        category: input.category,
-        icon: input.icon,
-      })
+      .update({ simplify_debts: enabled })
       .eq("id", groupId);
-    if (error) throw error;
-    await refreshAll();
+    if (error && !error.message?.toLowerCase().includes("simplify_debts")) {
+      throw error;
+    }
   };
 
   const archiveGroup = async (groupId: string, archived: boolean) => {
@@ -616,6 +700,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         dismissFailedMutation,
         createGroup,
         updateGroup,
+        toggleSimplifyDebts,
         archiveGroup,
         removeMember,
         createExpense,
