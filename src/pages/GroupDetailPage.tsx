@@ -1095,7 +1095,8 @@ export function GroupDetailPage() {
                 <p className="font-semibold text-destructive">This action cannot be undone.</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
                   <li>
-                    {members.length} {members.length === 1 ? "member" : "members"} will lose access
+                    {members.length} {members.length === 1 ? "member" : "members"} will be removed
+                    from this group (app accounts &amp; other groups stay intact)
                   </li>
                   <li>
                     {allGroupExpenses.length}{" "}
