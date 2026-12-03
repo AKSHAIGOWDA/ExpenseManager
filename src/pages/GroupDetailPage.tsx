@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Ban,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   GitFork,
   ReceiptText,
@@ -79,6 +81,7 @@ export function GroupDetailPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [simplifyLearnMore, setSimplifyLearnMore] = useState(false);
+  const [balanceSummaryExpanded, setBalanceSummaryExpanded] = useState(true);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState<string>("all");
 
@@ -380,38 +383,92 @@ export function GroupDetailPage() {
             {myBalance === 0
               ? "You are all settled up in this group"
               : myBalance > 0
-                ? "You are owed overall"
-                : "You owe overall"}
+                ? (
+                  <>
+                    You are owed{" "}
+                    <span className="font-semibold tabular-nums text-[hsl(var(--credit))]">
+                      {formatPaise(myBalance)}
+                    </span>{" "}
+                    overall
+                  </>
+                )
+                : (
+                  <>
+                    You owe{" "}
+                    <span className="font-semibold tabular-nums text-[hsl(var(--debit))]">
+                      {formatPaise(Math.abs(myBalance))}
+                    </span>{" "}
+                    overall
+                  </>
+                )}
           </p>
         ) : (
-          <div className="space-y-1">
-            {mySimplifiedDebts.map((debt) => {
-              const iAmLender = debt.toUserId === user?.id;
-              const otherId = iAmLender ? debt.fromUserId : debt.toUserId;
-              const otherName = profilesById[otherId]?.full_name ?? "Member";
-              return (
-                <p
-                  key={`${debt.fromUserId}-${debt.toUserId}`}
-                  className="text-[15px] font-medium text-foreground"
-                >
-                  {iAmLender ? (
-                    <>
-                      {otherName} owes you{" "}
-                      <span className="font-semibold tabular-nums text-[hsl(var(--credit))]">
-                        {formatPaise(debt.amountPaise)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      You owe {otherName}{" "}
-                      <span className="font-semibold tabular-nums text-[hsl(var(--debit))]">
-                        {formatPaise(debt.amountPaise)}
-                      </span>
-                    </>
-                  )}
-                </p>
-              );
-            })}
+          <div>
+            <button
+              type="button"
+              onClick={() => setBalanceSummaryExpanded((v) => !v)}
+              aria-expanded={balanceSummaryExpanded}
+              className="flex w-full items-center justify-between gap-2 text-left text-base font-semibold text-foreground transition hover:opacity-90"
+            >
+              <span>
+                {myBalance > 0 ? (
+                  <>
+                    You are owed{" "}
+                    <span className="tabular-nums text-[hsl(var(--credit))]">
+                      {formatPaise(myBalance)}
+                    </span>{" "}
+                    overall
+                  </>
+                ) : myBalance < 0 ? (
+                  <>
+                    You owe{" "}
+                    <span className="tabular-nums text-[hsl(var(--debit))]">
+                      {formatPaise(Math.abs(myBalance))}
+                    </span>{" "}
+                    overall
+                  </>
+                ) : (
+                  "You are settled up overall"
+                )}
+              </span>
+              {balanceSummaryExpanded ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+              )}
+            </button>
+
+            {balanceSummaryExpanded && (
+              <div className="mt-2 ml-0.5 space-y-1 border-l-2 border-border pl-3.5">
+                {mySimplifiedDebts.map((debt) => {
+                  const iAmLender = debt.toUserId === user?.id;
+                  const otherId = iAmLender ? debt.fromUserId : debt.toUserId;
+                  const otherName = profilesById[otherId]?.full_name ?? "Member";
+                  return (
+                    <p
+                      key={`${debt.fromUserId}-${debt.toUserId}`}
+                      className="text-sm font-medium text-foreground/90"
+                    >
+                      {iAmLender ? (
+                        <>
+                          {otherName} owes you{" "}
+                          <span className="font-semibold tabular-nums text-[hsl(var(--credit))]">
+                            {formatPaise(debt.amountPaise)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          You owe {otherName}{" "}
+                          <span className="font-semibold tabular-nums text-[hsl(var(--debit))]">
+                            {formatPaise(debt.amountPaise)}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
