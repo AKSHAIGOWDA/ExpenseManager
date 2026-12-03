@@ -34,11 +34,12 @@ import { AddEditExpenseDialog } from "@/components/expenses/AddEditExpenseDialog
 import { CategoryIconBadge } from "@/components/expenses/CategoryIconBadge";
 import { ExpenseDetailDialog } from "@/components/expenses/ExpenseDetailDialog";
 import { CreateEditGroupDialog } from "@/components/groups/CreateEditGroupDialog";
+import { GroupTotalsDialog } from "@/components/groups/GroupTotalsDialog";
 import { InviteMemberDialog } from "@/components/groups/InviteMemberDialog";
 import { RecordSettlementDialog } from "@/components/settlements/RecordSettlementDialog";
 import { cn } from "@/lib/utils";
 
-type GroupViewTab = "expenses" | "balances" | "totals" | "settlements" | "members";
+type GroupViewTab = "expenses" | "balances" | "settlements" | "members";
 
 const BANNER_GRADIENTS: Record<GroupCategory, string> = {
   Home: "from-[#7a280a] via-[#4f1906] to-[#260d04]",
@@ -84,6 +85,7 @@ export function GroupDetailPage() {
   const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
 
   const [settleOpen, setSettleOpen] = useState(false);
+  const [totalsOpen, setTotalsOpen] = useState(false);
   const [settlePrefill, setSettlePrefill] = useState<{
     from?: string;
     to?: string;
@@ -146,14 +148,6 @@ export function GroupDetailPage() {
   }
 
   const allGroupExpenses = expenses.filter((e) => e.group_id === groupId);
-  const totalSpendPaise = allGroupExpenses.reduce((acc, e) => acc + e.amount_paise, 0);
-  const myTotalPaidPaise = allGroupExpenses
-    .filter((e) => e.paid_by === user?.id)
-    .reduce((acc, e) => acc + e.amount_paise, 0);
-  const myTotalSharePaise = allGroupExpenses.reduce((acc, e) => {
-    const split = e.expense_splits?.find((s) => s.user_id === user?.id);
-    return acc + (split?.share_paise ?? 0);
-  }, 0);
 
   const handleToggleArchive = async () => {
     try {
@@ -384,7 +378,36 @@ export function GroupDetailPage() {
           [
             { id: "expenses", label: "Expenses" },
             { id: "balances", label: "Balances" },
-            { id: "totals", label: "Totals" },
+          ] as { id: GroupViewTab; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition",
+              activeTab === tab.id
+                ? "border-primary/60 bg-primary/15 text-primary"
+                : "border-border bg-card text-foreground hover:bg-accent",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setTotalsOpen(true)}
+          className={cn(
+            "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition",
+            totalsOpen
+              ? "border-primary/60 bg-primary/15 text-primary"
+              : "border-border bg-card text-foreground hover:bg-accent",
+          )}
+        >
+          Totals
+        </button>
+        {(
+          [
             { id: "settlements", label: `Settlements (${groupSettlements.length})` },
             { id: "members", label: "Members" },
           ] as { id: GroupViewTab; label: string }[]
@@ -633,36 +656,6 @@ export function GroupDetailPage() {
         </div>
       )}
 
-      {/* TAB: TOTALS */}
-      {activeTab === "totals" && (
-        <div className="grid gap-3 px-4 sm:grid-cols-3 sm:px-0">
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Total group spending</p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-                {formatPaise(totalSpendPaise)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Total you paid</p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[hsl(var(--credit))]">
-                {formatPaise(myTotalPaidPaise)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Your total share</p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[hsl(var(--debit))]">
-                {formatPaise(myTotalSharePaise)}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
       {/* TAB: SETTLEMENTS */}
       {activeTab === "settlements" && (
         <div className="space-y-3 px-4 sm:px-0">
@@ -831,6 +824,13 @@ export function GroupDetailPage() {
         prefillFromUserId={settlePrefill.from}
         prefillToUserId={settlePrefill.to}
         prefillAmountPaise={settlePrefill.amount}
+      />
+      <GroupTotalsDialog
+        open={totalsOpen}
+        onOpenChange={setTotalsOpen}
+        groupName={group.name}
+        expenses={allGroupExpenses}
+        userId={user?.id}
       />
     </div>
   );
