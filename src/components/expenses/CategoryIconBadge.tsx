@@ -1,4 +1,5 @@
 import {
+  Apple,
   Car,
   Home,
   Plane,
@@ -15,6 +16,7 @@ import type { ExpenseCategory } from "@/types/domain";
 const CATEGORY_ICON_MAP: Record<ExpenseCategory, typeof Receipt> = {
   "Food and dining": Utensils,
   Groceries: ShoppingCart,
+  "Fruits & Vegetables": Apple,
   Transportation: Car,
   Shopping: ShoppingBag,
   Accommodation: Home,

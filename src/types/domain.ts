@@ -3,6 +3,7 @@ export type GroupCategory = "Friends" | "Travel" | "Home" | "Events" | "Custom";
 export type ExpenseCategory =
   | "Food and dining"
   | "Groceries"
+  | "Fruits & Vegetables"
   | "Transportation"
   | "Shopping"
   | "Accommodation"
@@ -14,6 +15,7 @@ export type ExpenseCategory =
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Food and dining",
   "Groceries",
+  "Fruits & Vegetables",
   "Transportation",
   "Shopping",
   "Accommodation",
