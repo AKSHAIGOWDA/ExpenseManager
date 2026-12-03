@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.svg", "icons/icon-192.svg", "icons/icon-512.svg"],
+      includeAssets: ["favicon.svg", "icons/icon-192.svg", "icons/icon-512.svg", "sw-push.js"],
       manifest: {
         name: "ExpenseManager — Private Expense Manager",
         short_name: "ExpenseManager",
@@ -35,6 +35,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ["/sw-push.js"],
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/index.html",
         runtimeCaching: [

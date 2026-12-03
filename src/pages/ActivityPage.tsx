@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, BellRing, CheckCheck, History } from "lucide-react";
+import { useAuth } from "@/features/auth/AuthContext";
 import { useAppData } from "@/features/data/AppDataContext";
+import { syncPushSubscription } from "@/lib/notifications/webPush";
 import { formatDateTimeIST } from "@/lib/timezone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 
 function describeActivity(action: string, metadata: Record<string, unknown>): string {
   const title = typeof metadata.title === "string" ? `"${metadata.title}"` : "";
@@ -41,6 +44,8 @@ function describeActivity(action: string, metadata: Record<string, unknown>): st
 }
 
 export function ActivityPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
   const {
     notifications,
     unreadCount,
@@ -66,6 +71,21 @@ export function ActivityPage() {
     if (!supportsBrowserNotifications) return;
     const result = await Notification.requestPermission();
     setNotifPermission(result);
+    if (result === "granted" && user) {
+      try {
+        const synced = await syncPushSubscription(user.id);
+        toast({
+          title: synced ? "Mobile & browser push alerts enabled" : "In-app & browser alerts enabled",
+          variant: "success",
+        });
+      } catch (err) {
+        toast({
+          title: "Browser alerts enabled",
+          description:
+            err instanceof Error ? err.message : "Could not save background push subscription",
+        });
+      }
+    }
   };
 
   return (

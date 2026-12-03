@@ -12,6 +12,7 @@ import {
   calculatePersonalSummary,
 } from "@/lib/finance/balances";
 import { computePairwiseDebts, simplifyDebts } from "@/lib/finance/simplify";
+import { hasVapidPublicKey, syncPushSubscription } from "@/lib/notifications/webPush";
 import {
   enqueueOfflineMutation,
   listOfflineMutations,
@@ -293,6 +294,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     refreshAll();
   }, [refreshAll]);
 
+  // Sync Web Push subscription automatically if user already granted permission
+  useEffect(() => {
+    if (!user || !configured) return;
+    syncPushSubscription(user.id).catch(() => {
+      // Ignore if migration 0009 or VAPID key is not yet configured
+    });
+  }, [user, configured]);
+
   // Real-time cross-device sync
   useEffect(() => {
     if (!user || !configured) return;
@@ -328,6 +337,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
               description: n.body || undefined,
             });
             if (
+              !hasVapidPublicKey() &&
               typeof window !== "undefined" &&
               "Notification" in window &&
               Notification.permission === "granted"
