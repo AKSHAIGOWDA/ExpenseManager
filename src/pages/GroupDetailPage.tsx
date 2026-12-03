@@ -38,12 +38,13 @@ import { AddEditExpenseDialog } from "@/components/expenses/AddEditExpenseDialog
 import { CategoryIconBadge } from "@/components/expenses/CategoryIconBadge";
 import { ExpenseDetailDialog } from "@/components/expenses/ExpenseDetailDialog";
 import { CreateEditGroupDialog } from "@/components/groups/CreateEditGroupDialog";
+import { GroupCategoriesPanel } from "@/components/groups/GroupCategoriesPanel";
 import { GroupTotalsPanel } from "@/components/groups/GroupTotalsPanel";
 import { InviteMemberDialog } from "@/components/groups/InviteMemberDialog";
 import { RecordSettlementDialog } from "@/components/settlements/RecordSettlementDialog";
 import { cn } from "@/lib/utils";
 
-type GroupViewTab = "expenses" | "balances" | "totals" | "settlements" | "members";
+type GroupViewTab = "expenses" | "balances" | "totals" | "categories" | "settlements" | "members";
 
 const BANNER_GRADIENTS: Record<GroupCategory, string> = {
   Home: "from-[#7a280a] via-[#4f1906] to-[#260d04]",
@@ -506,6 +507,7 @@ export function GroupDetailPage() {
             { id: "expenses", label: "Expenses" },
             { id: "balances", label: "Balances" },
             { id: "totals", label: "Totals" },
+            { id: "categories", label: "Categories" },
             { id: "settlements", label: `Settlements (${groupSettlements.length})` },
             { id: "members", label: "Members" },
           ] as { id: GroupViewTab; label: string }[]
@@ -764,6 +766,17 @@ export function GroupDetailPage() {
       {activeTab === "totals" && (
         <div className="px-4 sm:px-0">
           <GroupTotalsPanel
+            groupName={group.name}
+            expenses={allGroupExpenses}
+            userId={user?.id}
+          />
+        </div>
+      )}
+
+      {/* TAB: CATEGORIES */}
+      {activeTab === "categories" && (
+        <div className="px-4 sm:px-0">
+          <GroupCategoriesPanel
             groupName={group.name}
             expenses={allGroupExpenses}
             userId={user?.id}
