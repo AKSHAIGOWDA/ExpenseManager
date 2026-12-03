@@ -442,17 +442,28 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleSimplifyDebts = async (groupId: string, enabled: boolean) => {
-    writeSimplifyDebtsPref(groupId, enabled);
-    setGroups((prev) =>
-      prev.map((g) => (g.id === groupId ? { ...g, simplify_debts: enabled } : g)),
+    const prev = groups.find((g) => g.id === groupId)?.simplify_debts;
+    setGroups((cur) =>
+      cur.map((g) => (g.id === groupId ? { ...g, simplify_debts: enabled } : g)),
     );
     const { error } = await supabase
       .from("groups")
       .update({ simplify_debts: enabled })
       .eq("id", groupId);
-    if (error && !error.message?.toLowerCase().includes("simplify_debts")) {
+    if (error) {
+      // Revert optimistic update so admin isn't misled into thinking it synced
+      setGroups((cur) =>
+        cur.map((g) => (g.id === groupId ? { ...g, simplify_debts: prev } : g)),
+      );
+      if (error.message?.toLowerCase().includes("simplify_debts")) {
+        throw new Error(
+          "Database column 'simplify_debts' is missing. Run supabase/migrations/0007_group_simplify_debts.sql in Supabase SQL Editor.",
+        );
+      }
       throw error;
     }
+    writeSimplifyDebtsPref(groupId, enabled);
+    await refreshAll();
   };
 
   const archiveGroup = async (groupId: string, archived: boolean) => {
