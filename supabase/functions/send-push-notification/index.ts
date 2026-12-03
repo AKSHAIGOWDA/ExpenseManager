@@ -15,7 +15,17 @@ interface WebhookPayload {
   record: NotificationRecord | null;
 }
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -26,7 +36,7 @@ Deno.serve(async (req: Request) => {
     if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey) {
       return new Response(
         JSON.stringify({ error: "Missing Supabase or VAPID environment secrets" }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
@@ -35,7 +45,7 @@ Deno.serve(async (req: Request) => {
     if (payload.type !== "INSERT" || !record?.user_id) {
       return new Response(JSON.stringify({ skipped: true }), {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -51,7 +61,7 @@ Deno.serve(async (req: Request) => {
     if (!subs || subs.length === 0) {
       return new Response(JSON.stringify({ sent: 0 }), {
         status: 200,
-        headers: { "Content-Type": "application/json" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -96,13 +106,13 @@ Deno.serve(async (req: Request) => {
 
     return new Response(JSON.stringify({ sent, removedExpired: expiredIds.length }), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
     console.error("send-push-notification error:", err);
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : "Unknown error" }),
-      { status: 500, headers: { "Content-Type": "application/json" } },
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });
