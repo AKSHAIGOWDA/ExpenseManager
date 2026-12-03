@@ -1,4 +1,5 @@
 import type { ExpenseSplit } from "@/types/domain";
+import { formatPaise } from "./money";
 
 function assertPositiveInt(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value <= 0) {
@@ -54,7 +55,11 @@ export function splitExact(totalPaise: number, sharesByUser: Record<string, numb
   }
 
   if (sum !== totalPaise) {
-    throw new Error(`Exact shares (${sum}) must equal total expense (${totalPaise})`);
+    const diff = Math.abs(totalPaise - sum);
+    const diffNote = sum < totalPaise ? `${formatPaise(diff)} left` : `${formatPaise(diff)} over`;
+    throw new Error(
+      `Exact shares (${formatPaise(sum)}) must equal total expense (${formatPaise(totalPaise)}) · ${diffNote}`,
+    );
   }
   return result;
 }

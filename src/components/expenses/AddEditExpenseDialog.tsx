@@ -164,26 +164,43 @@ export function AddEditExpenseDialog({
     }
   }, [amountInput]);
 
-  const computedSplits = useMemo<{ splits: ExpenseSplit[]; error: string | null }>(() => {
+  const computedSplits = useMemo<{
+    splits: ExpenseSplit[];
+    previewSplits: ExpenseSplit[];
+    error: string | null;
+  }>(() => {
     if (parsedAmount.paise <= 0) {
-      return { splits: [], error: parsedAmount.error };
+      return { splits: [], previewSplits: [], error: parsedAmount.error };
     }
     if (selectedIds.length === 0) {
-      return { splits: [], error: "Select at least one participant" };
+      return { splits: [], previewSplits: [], error: "Select at least one participant" };
+    }
+
+    if (splitType === "exact") {
+      const map: Record<string, number> = {};
+      const preview: ExpenseSplit[] = [];
+      try {
+        for (const uid of selectedIds) {
+          const raw = (exactInputs[uid] ?? "0").trim() || "0";
+          const paise = parseRupeesToPaise(raw);
+          map[uid] = paise;
+          preview.push({ user_id: uid, share_paise: paise });
+        }
+        const exact = splitExact(parsedAmount.paise, map);
+        return { splits: exact, previewSplits: exact, error: null };
+      } catch (err) {
+        return {
+          splits: [],
+          previewSplits: preview,
+          error: err instanceof Error ? err.message : "Invalid split",
+        };
+      }
     }
 
     try {
       if (splitType === "equal") {
-        return { splits: splitEqual(parsedAmount.paise, selectedIds), error: null };
-      }
-
-      if (splitType === "exact") {
-        const map: Record<string, number> = {};
-        for (const uid of selectedIds) {
-          const raw = (exactInputs[uid] ?? "0").trim() || "0";
-          map[uid] = parseRupeesToPaise(raw);
-        }
-        return { splits: splitExact(parsedAmount.paise, map), error: null };
+        const eq = splitEqual(parsedAmount.paise, selectedIds);
+        return { splits: eq, previewSplits: eq, error: null };
       }
 
       if (splitType === "percentage") {
@@ -192,7 +209,8 @@ export function AddEditExpenseDialog({
           const raw = (pctInputs[uid] ?? "0").trim() || "0";
           map[uid] = parsePercentToBps(raw);
         }
-        return { splits: splitPercentage(parsedAmount.paise, map), error: null };
+        const pct = splitPercentage(parsedAmount.paise, map);
+        return { splits: pct, previewSplits: pct, error: null };
       }
 
       const map: Record<string, number> = {};
@@ -203,9 +221,14 @@ export function AddEditExpenseDialog({
         }
         map[uid] = w;
       }
-      return { splits: splitCustomShares(parsedAmount.paise, map), error: null };
+      const custom = splitCustomShares(parsedAmount.paise, map);
+      return { splits: custom, previewSplits: custom, error: null };
     } catch (err) {
-      return { splits: [], error: err instanceof Error ? err.message : "Invalid split" };
+      return {
+        splits: [],
+        previewSplits: [],
+        error: err instanceof Error ? err.message : "Invalid split",
+      };
     }
   }, [
     parsedAmount,
@@ -421,7 +444,7 @@ export function AddEditExpenseDialog({
             <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
               {members.map((m) => {
                 const checked = selectedIds.includes(m.user_id);
-                const splitRow = computedSplits.splits.find((s) => s.user_id === m.user_id);
+                const splitRow = computedSplits.previewSplits.find((s) => s.user_id === m.user_id);
                 return (
                   <div
                     key={m.user_id}
