@@ -88,6 +88,25 @@ export function ActivityPage() {
     }
   };
 
+  const handleResyncPush = async () => {
+    if (!user) return;
+    try {
+      const synced = await syncPushSubscription(user.id);
+      toast({
+        title: synced
+          ? "Device push subscription synced"
+          : "Missing VAPID key or push support on this device",
+        variant: synced ? "success" : "error",
+      });
+    } catch (err) {
+      toast({
+        title: "Push sync failed",
+        description: err instanceof Error ? err.message : "Could not sync push subscription",
+        variant: "error",
+      });
+    }
+  };
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -105,10 +124,17 @@ export function ActivityPage() {
             </Button>
           )}
           {supportsBrowserNotifications && notifPermission === "granted" && (
-            <Badge variant="credit" className="gap-1 py-1">
-              <BellRing className="h-3 w-3" />
-              Alerts On
-            </Badge>
+            <button
+              type="button"
+              onClick={handleResyncPush}
+              title="Tap to re-sync this device's push subscription"
+              className="focus:outline-none"
+            >
+              <Badge variant="credit" className="cursor-pointer gap-1 py-1 hover:opacity-90">
+                <BellRing className="h-3 w-3" />
+                Alerts On
+              </Badge>
+            </button>
           )}
           {unreadCount > 0 && (
             <Button variant="outline" size="sm" onClick={markAllNotificationsRead}>
