@@ -136,9 +136,19 @@ export function ActivityPage() {
         },
       });
       if (error) {
+        let detail = error.message;
+        try {
+          const ctx = (error as { context?: Response }).context;
+          if (ctx) {
+            const text = await ctx.text();
+            if (text) detail = `${ctx.status}: ${text}`;
+          }
+        } catch {
+          // ignore parse error
+        }
         toast({
           title: "Edge Function failed",
-          description: error.message,
+          description: detail,
           variant: "error",
         });
         return;
