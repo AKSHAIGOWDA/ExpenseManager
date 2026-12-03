@@ -99,6 +99,9 @@ export function GroupDetailPage() {
 
   const [editGroupOpen, setEditGroupOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
+  const [deleteAck, setDeleteAck] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
@@ -334,7 +337,12 @@ export function GroupDetailPage() {
                     variant="outline"
                     size="sm"
                     className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => setDeleteConfirmOpen(true)}
+                    onClick={() => {
+                      setDeleteStep(1);
+                      setDeleteAck(false);
+                      setDeleteConfirmText("");
+                      setDeleteConfirmOpen(true);
+                    }}
                   >
                     <Trash2 className="h-4 w-4" />
                     Delete Group
@@ -1058,49 +1066,132 @@ export function GroupDetailPage() {
         prefillAmountPaise={settlePrefill.amount}
       />
 
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+      <Dialog
+        open={deleteConfirmOpen}
+        onOpenChange={(open) => {
+          setDeleteConfirmOpen(open);
+          if (!open) {
+            setDeleteStep(1);
+            setDeleteAck(false);
+            setDeleteConfirmText("");
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete &ldquo;{group.name}&rdquo;?</DialogTitle>
+            <DialogTitle>
+              Delete &ldquo;{group.name}&rdquo;? (Step {deleteStep} of 2)
+            </DialogTitle>
             <DialogDescription>
-              This will permanently delete the group, all expenses, and all settlements for every
-              member. This action cannot be undone.
+              {deleteStep === 1
+                ? "Review what will be permanently removed for all group members."
+                : `To confirm permanent deletion, type "${group.name}" below.`}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={deletingGroup}
-              onClick={() => setDeleteConfirmOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deletingGroup}
-              onClick={async () => {
-                setDeletingGroup(true);
-                try {
-                  await deleteGroup(group.id);
-                  toast({ title: `Deleted "${group.name}"`, variant: "success" });
-                  setDeleteConfirmOpen(false);
-                  navigate("/groups");
-                } catch (err) {
-                  toast({
-                    title: "Could not delete group",
-                    description: err instanceof Error ? err.message : "Error",
-                    variant: "error",
-                  });
-                } finally {
-                  setDeletingGroup(false);
-                }
-              }}
-            >
-              {deletingGroup ? "Deleting..." : "Delete Group"}
-            </Button>
-          </DialogFooter>
+
+          {deleteStep === 1 ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-sm">
+                <p className="font-semibold text-destructive">This action cannot be undone.</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                  <li>
+                    {members.length} {members.length === 1 ? "member" : "members"} will lose access
+                  </li>
+                  <li>
+                    {allGroupExpenses.length}{" "}
+                    {allGroupExpenses.length === 1 ? "expense" : "expenses"} and all splits will be
+                    erased
+                  </li>
+                  <li>
+                    {groupSettlements.length}{" "}
+                    {groupSettlements.length === 1 ? "settlement" : "settlements"} and group
+                    activity will be erased
+                  </li>
+                </ul>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
+                <input
+                  type="checkbox"
+                  checked={deleteAck}
+                  onChange={(e) => setDeleteAck(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-destructive"
+                />
+                <span>
+                  I understand this will permanently delete &ldquo;{group.name}&rdquo; and all its
+                  financial records for every member.
+                </span>
+              </label>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleteConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={!deleteAck}
+                  onClick={() => setDeleteStep(2)}
+                >
+                  Continue
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">
+                  Type <span className="font-semibold text-foreground">{group.name}</span> to
+                  unlock deletion:
+                </p>
+                <Input
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={group.name}
+                  autoFocus
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deletingGroup}
+                  onClick={() => setDeleteStep(1)}
+                >
+                  Back
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={deletingGroup || deleteConfirmText.trim() !== group.name.trim()}
+                  onClick={async () => {
+                    setDeletingGroup(true);
+                    try {
+                      await deleteGroup(group.id);
+                      toast({ title: `Deleted "${group.name}"`, variant: "success" });
+                      setDeleteConfirmOpen(false);
+                      navigate("/groups");
+                    } catch (err) {
+                      toast({
+                        title: "Could not delete group",
+                        description: err instanceof Error ? err.message : "Error",
+                        variant: "error",
+                      });
+                    } finally {
+                      setDeletingGroup(false);
+                    }
+                  }}
+                >
+                  {deletingGroup ? "Deleting..." : "Permanently Delete Group"}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
