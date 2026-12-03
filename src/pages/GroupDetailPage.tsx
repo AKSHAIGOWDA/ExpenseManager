@@ -859,6 +859,14 @@ export function GroupDetailPage() {
             const name = m.profile?.full_name ?? "Member";
             const canRemove =
               m.role !== "creator" && (isAdmin || m.user_id === user?.id);
+            const memberBal =
+              balances.find((b) => b.userId === m.user_id)?.netBalancePaise ?? 0;
+            const debtWithMe = mySimplifiedDebts.find(
+              (d) =>
+                (d.fromUserId === m.user_id && d.toUserId === user?.id) ||
+                (d.fromUserId === user?.id && d.toUserId === m.user_id),
+            );
+            const owesMe = debtWithMe && debtWithMe.toUserId === user?.id;
 
             return (
               <Card key={m.id}>
@@ -882,16 +890,88 @@ export function GroupDetailPage() {
                     </div>
                   </div>
 
-                  {canRemove && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleRemoveMember(m.user_id, name)}
-                    >
-                      <UserMinus className="h-4 w-4" />
-                      {m.user_id === user?.id ? "Leave" : "Remove"}
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Member owed / net balance */}
+                    <div className="text-right leading-tight">
+                      {m.user_id === user?.id ? (
+                        myBalance > 0 ? (
+                          <>
+                            <p className="text-[11px] font-medium text-[hsl(var(--credit))]">
+                              you are owed
+                            </p>
+                            <p className="font-mono text-sm font-bold tabular-nums text-[hsl(var(--credit))]">
+                              {formatPaise(myBalance)}
+                            </p>
+                          </>
+                        ) : myBalance < 0 ? (
+                          <>
+                            <p className="text-[11px] font-medium text-[hsl(var(--debit))]">
+                              you owe
+                            </p>
+                            <p className="font-mono text-sm font-bold tabular-nums text-[hsl(var(--debit))]">
+                              {formatPaise(Math.abs(myBalance))}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-xs font-medium text-muted-foreground">settled up</p>
+                        )
+                      ) : debtWithMe ? (
+                        <>
+                          <p
+                            className={`text-[11px] font-medium ${
+                              owesMe ? "text-[hsl(var(--credit))]" : "text-[hsl(var(--debit))]"
+                            }`}
+                          >
+                            {owesMe ? "owes you" : "you owe"}
+                          </p>
+                          <p
+                            className={`font-mono text-sm font-bold tabular-nums ${
+                              owesMe ? "text-[hsl(var(--credit))]" : "text-[hsl(var(--debit))]"
+                            }`}
+                          >
+                            {formatPaise(debtWithMe.amountPaise)}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs font-medium text-muted-foreground">settled with you</p>
+                          {memberBal !== 0 && (
+                            <p className="text-[11px] font-mono tabular-nums text-muted-foreground">
+                              Group net: {formatPaise(memberBal, { showSign: true })}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {debtWithMe && !group.is_archived && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSettlePrefill({
+                            from: debtWithMe.fromUserId,
+                            to: debtWithMe.toUserId,
+                            amount: debtWithMe.amountPaise,
+                          });
+                          setSettleOpen(true);
+                        }}
+                      >
+                        Settle
+                      </Button>
+                    )}
+
+                    {canRemove && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleRemoveMember(m.user_id, name)}
+                      >
+                        <UserMinus className="h-4 w-4" />
+                        {m.user_id === user?.id ? "Leave" : "Remove"}
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             );
