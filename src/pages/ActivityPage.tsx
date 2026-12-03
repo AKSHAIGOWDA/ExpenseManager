@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, CheckCheck, History } from "lucide-react";
+import { Bell, BellRing, CheckCheck, History } from "lucide-react";
 import { useAppData } from "@/features/data/AppDataContext";
 import { formatDateTimeIST } from "@/lib/timezone";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +56,18 @@ export function ActivityPage() {
     [groups],
   );
 
+  const supportsBrowserNotifications =
+    typeof window !== "undefined" && "Notification" in window;
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
+    supportsBrowserNotifications ? Notification.permission : "denied",
+  );
+
+  const handleEnableBrowserAlerts = async () => {
+    if (!supportsBrowserNotifications) return;
+    const result = await Notification.requestPermission();
+    setNotifPermission(result);
+  };
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -65,12 +77,26 @@ export function ActivityPage() {
             Real-time audit trail of expenses, settlements, and group changes.
           </p>
         </div>
-        {unreadCount > 0 && (
-          <Button variant="outline" size="sm" onClick={markAllNotificationsRead}>
-            <CheckCheck className="h-4 w-4" />
-            Mark All Read ({unreadCount})
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {supportsBrowserNotifications && notifPermission === "default" && (
+            <Button variant="outline" size="sm" onClick={handleEnableBrowserAlerts}>
+              <BellRing className="h-4 w-4" />
+              Enable Alerts
+            </Button>
+          )}
+          {supportsBrowserNotifications && notifPermission === "granted" && (
+            <Badge variant="credit" className="gap-1 py-1">
+              <BellRing className="h-3 w-3" />
+              Alerts On
+            </Badge>
+          )}
+          {unreadCount > 0 && (
+            <Button variant="outline" size="sm" onClick={markAllNotificationsRead}>
+              <CheckCheck className="h-4 w-4" />
+              Mark All Read ({unreadCount})
+            </Button>
+          )}
+        </div>
       </div>
 
       <Tabs defaultValue="notifications">

@@ -320,7 +320,42 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
-        () => {
+        (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const n = payload.new as NotificationItem;
+            toast({
+              title: n.title || "New group activity",
+              description: n.body || undefined,
+            });
+            if (
+              typeof window !== "undefined" &&
+              "Notification" in window &&
+              Notification.permission === "granted"
+            ) {
+              const opts = {
+                body: n.body || undefined,
+                icon: "/icons/icon-192.svg",
+                tag: n.id,
+              };
+              if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.ready
+                  .then((reg) => reg.showNotification(n.title || "KhataFlow", opts))
+                  .catch(() => {
+                    try {
+                      new Notification(n.title || "KhataFlow", opts);
+                    } catch {
+                      // ignore
+                    }
+                  });
+              } else {
+                try {
+                  new Notification(n.title || "KhataFlow", opts);
+                } catch {
+                  // ignore
+                }
+              }
+            }
+          }
           refreshAll();
         },
       )
@@ -329,7 +364,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, configured, refreshAll]);
+  }, [user, configured, refreshAll, toast]);
 
   const balancesByGroup = useMemo(() => {
     const out: Record<string, UserGroupBalance[]> = {};
