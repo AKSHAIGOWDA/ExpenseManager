@@ -34,12 +34,12 @@ import { AddEditExpenseDialog } from "@/components/expenses/AddEditExpenseDialog
 import { CategoryIconBadge } from "@/components/expenses/CategoryIconBadge";
 import { ExpenseDetailDialog } from "@/components/expenses/ExpenseDetailDialog";
 import { CreateEditGroupDialog } from "@/components/groups/CreateEditGroupDialog";
-import { GroupTotalsDialog } from "@/components/groups/GroupTotalsDialog";
+import { GroupTotalsPanel } from "@/components/groups/GroupTotalsPanel";
 import { InviteMemberDialog } from "@/components/groups/InviteMemberDialog";
 import { RecordSettlementDialog } from "@/components/settlements/RecordSettlementDialog";
 import { cn } from "@/lib/utils";
 
-type GroupViewTab = "expenses" | "balances" | "settlements" | "members";
+type GroupViewTab = "expenses" | "balances" | "totals" | "settlements" | "members";
 
 const BANNER_GRADIENTS: Record<GroupCategory, string> = {
   Home: "from-[#7a280a] via-[#4f1906] to-[#260d04]",
@@ -85,7 +85,6 @@ export function GroupDetailPage() {
   const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
 
   const [settleOpen, setSettleOpen] = useState(false);
-  const [totalsOpen, setTotalsOpen] = useState(false);
   const [settlePrefill, setSettlePrefill] = useState<{
     from?: string;
     to?: string;
@@ -378,36 +377,7 @@ export function GroupDetailPage() {
           [
             { id: "expenses", label: "Expenses" },
             { id: "balances", label: "Balances" },
-          ] as { id: GroupViewTab; label: string }[]
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition",
-              activeTab === tab.id
-                ? "border-primary/60 bg-primary/15 text-primary"
-                : "border-border bg-card text-foreground hover:bg-accent",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setTotalsOpen(true)}
-          className={cn(
-            "shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition",
-            totalsOpen
-              ? "border-primary/60 bg-primary/15 text-primary"
-              : "border-border bg-card text-foreground hover:bg-accent",
-          )}
-        >
-          Totals
-        </button>
-        {(
-          [
+            { id: "totals", label: "Totals" },
             { id: "settlements", label: `Settlements (${groupSettlements.length})` },
             { id: "members", label: "Members" },
           ] as { id: GroupViewTab; label: string }[]
@@ -656,6 +626,17 @@ export function GroupDetailPage() {
         </div>
       )}
 
+      {/* TAB: TOTALS */}
+      {activeTab === "totals" && (
+        <div className="px-4 sm:px-0">
+          <GroupTotalsPanel
+            groupName={group.name}
+            expenses={allGroupExpenses}
+            userId={user?.id}
+          />
+        </div>
+      )}
+
       {/* TAB: SETTLEMENTS */}
       {activeTab === "settlements" && (
         <div className="space-y-3 px-4 sm:px-0">
@@ -824,13 +805,6 @@ export function GroupDetailPage() {
         prefillFromUserId={settlePrefill.from}
         prefillToUserId={settlePrefill.to}
         prefillAmountPaise={settlePrefill.amount}
-      />
-      <GroupTotalsDialog
-        open={totalsOpen}
-        onOpenChange={setTotalsOpen}
-        groupName={group.name}
-        expenses={allGroupExpenses}
-        userId={user?.id}
       />
     </div>
   );
