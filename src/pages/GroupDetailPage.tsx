@@ -387,7 +387,7 @@ export function GroupDetailPage() {
                 ? "You are owed overall"
                 : "You owe overall"}
           </p>
-        ) : group.simplify_debts !== false ? (
+        ) : mySimplifiedDebts.length === 1 && group.simplify_debts !== false ? (
           <div className="space-y-1">
             {mySimplifiedDebts.map((debt) => {
               const iAmLender = debt.toUserId === user?.id;
